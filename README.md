@@ -13,6 +13,7 @@ e o que chega ao GA4, Meta, Google Ads e TikTok.
 ![Plataforma](https://img.shields.io/badge/plataforma-Loja%20Integrada-2170E4)
 ![Interface](https://img.shields.io/badge/interface-pt--BR-6D28D9)
 ![Execução](https://img.shields.io/badge/execu%C3%A7%C3%A3o-100%25%20local-047857)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-6B7280)](LICENSE)
 
 [Recursos](#recursos) · [Início rápido](#início-rápido) · [Uso](#uso) · [Relatório](#o-relatório) ·
 [Como funciona](#como-funciona) · [Segurança](#segurança-e-privacidade)
@@ -300,6 +301,10 @@ a mesma senha usada na primeira compra naquela loja.
 - [x] Painel local com auditoria ao vivo e comparação
 - [x] Testes de reload e de `gclid`
 - [ ] Adaptadores Tray, Nuvemshop e VTEX
+
+## Licença
+
+Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
 
 ---
 
