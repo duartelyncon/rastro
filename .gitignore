@@ -1,0 +1,35 @@
+# --- ambiente Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# --- resultados das auditorias: screenshots do checkout (e-mail, CPF, telefone, endereço),
+#     payloads com hash de dados pessoais, IDs reais das contas dos clientes e nº de pedidos
+output/
+
+# --- configs de cliente: senha da conta de teste em cada loja, e-mail, URLs e IDs do cliente.
+#     Só o modelo genérico vai para o repositório.
+clients/*
+!clients/_example.yaml
+
+# --- arquivos locais (rascunhos, anotações, briefings)
+local/
+
+# --- segredos e variáveis de ambiente
+.env
+.env.*
+*.pem
+*.key
+
+# --- ferramentas e editores
+.vscode/
+.idea/
+
+# --- logs e arquivos do sistema
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rastro · Auditoria de Tracking</title>
+<style>/*__CSS__*/</style>
+<script>/*__JS__*/</script>
+</head>
+<body>
+<div class="app">
+  <!-- ================= barra lateral ================= -->
+  <aside class="side">
+    <div class="marca"><span class="logo" data-i="logo"></span><div><b>Rastro</b><small>Auditoria de tracking</small></div></div>
+    <a class="nav-item" href="#clientes" data-rota="clientes"><span data-i="grid"></span>Clientes</a>
+    <a class="nav-item" href="#auditoria" data-rota="auditoria"><span data-i="activity"></span>Auditoria ao vivo<span class="fim" id="nav-vivo"></span></a>
+    <a class="nav-item" href="#execucoes" data-rota="execucoes"><span data-i="history"></span>Execuções</a>
+    <a class="nav-item" href="#" id="nav-relatorio"><span data-i="file"></span>Último relatório<span class="fim" id="nav-rel-badge"></span></a>
+    <a class="nav-item" href="#comparar" data-rota="comparar"><span data-i="compare"></span>Comparar</a>
+    <div class="rodape">
+      <div class="caixa"><div class="rot">Servidor local</div><div class="peq"><span class="txt-ok">●</span> Ativo · só nesta máquina</div></div>
+      <button class="nav-item caixa" onclick="alternarTema()"><span data-i="lua"></span>Alternar tema<span class="fim txt-3 peq" data-rotulo-tema></span></button>
+    </div>
+  </aside>
+
+  <main class="main"><div class="pagina">
+
+    <!-- ================= CLIENTES ================= -->
+    <section id="v-clientes" hidden>
+      <div class="cab">
+        <div><h1>Clientes e auditorias</h1>
+          <div class="sub">Selecione uma loja para rodar o funil completo (home → pedido Pix) ou abrir o último relatório.</div></div>
+        <div class="acoes"><a class="btn pri" href="#auditoria"><span data-i="play"></span>Rodar auditoria</a></div>
+      </div>
+      <div class="kpis" id="kpis"></div>
+
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-cab"><span data-i="mais"></span>Adicionar novo cliente
+          <span class="dir">Salvo localmente em clients/ · fora do git</span>
+          <button class="btn sm fant" id="nc-toggle">Mostrar</button></div>
+        <div id="nc-corpo" class="pad" hidden style="padding:16px">
+          <div class="grade-form">
+            <label class="campo">Nome da loja <small>Como aparece no painel e nos relatórios</small><input class="in" id="nc-nome" placeholder="Ex.: Loja Verde Casa"></label>
+            <label class="campo">Identificador <small>Sem espaços (vira o nome do arquivo e da pasta)</small><input class="in" id="nc-id" placeholder="Ex.: lojaverdecasa"></label>
+            <label class="campo">Plataforma<select class="in" id="nc-plataforma"></select></label>
+            <label class="campo">URL da loja (home)<input class="in mono" id="nc-home" placeholder="https://www.loja.com.br/"></label>
+            <label class="campo">Produto simples <small>Sem variação, com estoque</small><input class="in mono" id="nc-product" placeholder="https://www.loja.com.br/produto"></label>
+            <label class="campo">Categoria <small>Opcional</small><input class="in mono" id="nc-category" placeholder="Vazio = 1ª categoria do menu"></label>
+            <label class="campo">Container GTM <small>Opcional</small><input class="in mono" id="nc-gtm" placeholder="GTM-XXXXXXX"></label>
+            <label class="campo">Senha da conta de teste <small>Mín. 5 caracteres; não mude depois</small><input class="in" id="nc-senha" autocomplete="off"></label>
+          </div>
+          <details class="mais" style="margin-top:8px"><summary>Opções de entrega</summary>
+            <div class="grade-form" style="margin-top:8px">
+              <label class="campo">CEP<input class="in mono" id="nc-cep" placeholder="01310100 (padrão)"></label>
+              <label class="campo">Número<input class="in mono" id="nc-number" placeholder="1000 (padrão)"></label>
+              <label class="campo">Frete <small>Índice ou texto, ex.: SEDEX</small><input class="in" id="nc-shipping" placeholder="0 (padrão)"></label>
+            </div></details>
+          <div style="display:flex;gap:12px;align-items:center;margin-top:12px">
+            <button class="btn pri" id="nc-salvar"><span data-i="mais"></span>Adicionar</button>
+            <span class="txt-3 peq">Nome, e-mail, CPF e celular de teste vêm dos seus padrões (clients/_defaults.local.yaml).</span>
+          </div>
+          <div class="erro-campo" id="nc-erro"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+        <div class="seg" id="filtro-plat"></div>
+        <div class="busca" style="margin-left:auto;width:280px"><span data-i="busca"></span><input class="in" id="busca-cli" placeholder="Buscar loja ou domínio…"></div>
+      </div>
+      <div class="card tabela-wrap"><table class="t">
+        <thead><tr><th>Cliente e domínio</th><th>Plataforma</th><th>Container GTM</th><th>Última auditoria</th><th>Diagnóstico</th><th class="dir">Ações</th></tr></thead>
+        <tbody id="tb-clientes"></tbody></table></div>
+    </section>
+
+    <!-- ================= AUDITORIA (nova + ao vivo) ================= -->
+    <section id="v-auditoria" hidden>
+      <div class="cab">
+        <div><h1 id="au-titulo">Nova auditoria</h1><div class="sub mono" id="au-sub"></div></div>
+        <div class="acoes" id="au-acoes"></div>
+      </div>
+
+      <!-- formulário -->
+      <div id="au-form" class="grade2">
+        <div class="card pad">
+          <label class="campo" style="margin-bottom:14px">Cliente<select class="in" id="f-cliente"></select></label>
+          <div class="campo" style="margin-bottom:6px">Modo</div>
+          <div class="modos">
+            <label class="modo"><input type="radio" name="modo" value="completo" checked><span><b>Fluxo completo com pedido Pix</b>
+              <small>Home → categoria → produto → carrinho → checkout → Pix → pedido. Gera um pedido real de teste (não pago) para validar o purchase; hits da etapa final são gravados mas não enviados.</small></span></label>
+            <label class="modo"><input type="radio" name="modo" value="manual"><span><b>Manual</b>
+              <small>Abre o navegador; você navega/compra e clica em "Finalizar" aqui.</small></span></label>
+            <label class="modo"><input type="radio" name="modo" value="url"><span><b>Uma página só</b>
+              <small>Teste rápido de uma URL.</small></span></label>
+          </div>
+          <label class="campo" id="f-url-campo" hidden style="margin-top:12px">URL<input class="in mono" id="f-url" placeholder="https://…"></label>
+          <label class="campo" style="margin-top:14px">Consentimento
+            <select class="in" id="f-consent"><option value="none">Não mexer no banner</option><option value="accept">Aceitar</option>
+              <option value="reject">Rejeitar</option><option value="both">Rodar os dois cenários (aceitar e rejeitar)</option></select></label>
+        </div>
+        <div class="card pad">
+          <div class="campo" style="margin-bottom:4px">Testes extras</div>
+          <label class="check" id="f-reload-op"><input type="checkbox" id="f-reload"><span><b>Teste de reload</b><small>Recarrega carrinho e página do pedido: add_to_cart/purchase disparam de novo?</small></span></label>
+          <label class="check"><input type="checkbox" id="f-gclid-on"><span><b>Entrar com gclid</b><small>Simula clique em anúncio do Google e verifica o gclaw nos hits do Ads.</small></span></label>
+          <label class="campo" id="f-gclid-campo" hidden style="margin:2px 0 6px 26px">Valor do gclid<input class="in mono" id="f-gclid" value="teste"></label>
+          <label class="check" id="f-bloq-compra-op" hidden><input type="checkbox" id="f-bloq-compra" checked><span><b>Bloquear hits na página de pedido finalizado</b><small>Grava o payload, mas não envia o purchase às plataformas.</small></span></label>
+          <details class="mais" style="margin-top:6px"><summary>Opções avançadas</summary>
+            <label class="check"><input type="checkbox" id="f-visivel"><span><b>Mostrar o navegador</b></span></label>
+            <label class="check"><input type="checkbox" id="f-captcha"><span><b>Pausar se aparecer captcha</b><small>Abre o navegador para você resolver.</small></span></label>
+            <label class="check"><input type="checkbox" id="f-bloq-tudo"><span><b>Bloquear todos os hits</b><small>Grava, mas não envia nada às plataformas (para testar sem sujar dados).</small></span></label>
+          </details>
+          <div class="aviso alerta" id="f-aviso-pedido" style="margin-top:12px"><span data-i="alerta"></span><div class="peq">Gera um pedido de teste na loja. Lembre de cancelar no painel da plataforma.</div></div>
+          <button class="btn pri lg" id="f-rodar" style="width:100%;justify-content:center;margin-top:14px"><span data-i="play"></span><span id="f-rodar-txt">Rodar auditoria</span></button>
+          <div class="erro-campo" id="f-erro" style="margin-top:6px"></div>
+        </div>
+      </div>
+
+      <!-- ao vivo -->
+      <div id="au-vivo" hidden>
+        <div class="card" style="margin-bottom:16px"><div class="funil" id="au-funil"></div></div>
+        <div id="au-pergunta"></div>
+        <div class="grade-meio">
+          <div>
+            <h2 class="secao">Stream ao vivo <span class="txt-3 peq" style="font-weight:400">(dataLayer e hits)</span>
+              <span class="dir"><label style="cursor:pointer"><input type="checkbox" id="au-auto" checked> Rolagem automática</label></span></h2>
+            <div class="card"><div class="tabela-wrap" id="au-stream-box" style="max-height:520px;overflow:auto">
+              <table class="t"><thead><tr><th>Hora</th><th>Tipo</th><th>Evento</th><th>Destino</th><th class="dir">Status</th></tr></thead>
+              <tbody id="au-stream"></tbody></table></div></div>
+          </div>
+          <div>
+            <h2 class="secao">Navegador automatizado <span class="dir mono" id="au-shot-rot"></span></h2>
+            <div class="card" style="margin-bottom:16px"><div id="au-shot" class="vazio">O screenshot de cada etapa aparece aqui.</div></div>
+            <h2 class="secao">Log <span class="dir"><button class="btn sm fant" id="au-copiar-log"><span data-i="copiar"></span>Copiar</button></span></h2>
+            <div class="codigo"><pre class="log mono" id="au-log"></pre></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= EXECUÇÕES ================= -->
+    <section id="v-execucoes" hidden>
+      <div class="cab"><div><h1>Execuções</h1><div class="sub">Histórico de auditorias. Marque duas para comparar (A = mais antiga, B = mais recente).</div></div></div>
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+        <div class="busca" style="width:280px"><span data-i="busca"></span><input class="in" id="ex-busca" placeholder="Buscar…"></div>
+        <select class="in" id="ex-cliente" style="width:200px"></select>
+        <div class="seg" id="ex-modo"></div>
+        <label class="check" style="padding:0"><input type="checkbox" id="ex-purchase"><span>Só com purchase</span></label>
+      </div>
+      <div class="card tabela-wrap"><table class="t">
+        <thead><tr><th></th><th>Quando</th><th>Cliente · modo</th><th>Opções</th><th>Resultado</th><th>Problemas</th><th class="dir">Ações</th></tr></thead>
+        <tbody id="tb-exec"></tbody></table></div>
+      <div class="barra-sel" id="ex-barra" hidden><span data-i="compare"></span><b id="ex-barra-txt"></b>
+        <span style="margin-left:auto"></span><button class="btn sm" id="ex-limpar">Limpar</button><button class="btn pri sm" id="ex-comparar">Comparar</button></div>
+    </section>
+
+    <!-- ================= COMPARAR ================= -->
+    <section id="v-comparar" hidden>
+      <div class="cab">
+        <div><h1 id="cp-titulo">Comparar execuções</h1><div class="sub mono" id="cp-sub">Escolha a execução de antes (A) e a de depois (B).</div></div>
+        <div class="acoes" id="cp-acoes"></div>
+      </div>
+      <div class="card pad" style="margin-bottom:20px">
+        <div class="grade-form" style="grid-template-columns: 1fr auto 1fr auto">
+          <label class="campo">Antes (A)<select class="in" id="cp-a"></select></label>
+          <button class="btn" id="cp-inverter" title="Inverter A e B" style="margin-bottom:1px"><span data-i="inverter"></span></button>
+          <label class="campo">Depois (B)<select class="in" id="cp-b"></select></label>
+          <button class="btn pri" id="cp-rodar"><span data-i="compare"></span>Comparar</button>
+        </div>
+      </div>
+      <div id="cp-res"></div>
+    </section>
+
+  </div></main>
+</div>
+
+<div class="modal img" id="zoom" hidden><img alt="screenshot ampliado"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+async function post(url, corpo) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) });
+  return r.json();
+}
+const ROTULO_ETAPA = { home: 'Home', categoria: 'Categoria', pdp: 'Produto', add_to_cart_carrinho: 'Carrinho', reload_carrinho: 'Reload carrinho',
+  checkout_email: 'Checkout', checkout_identificacao: 'Identificação', checkout_dados_cep: 'Dados e CEP', frete_endereco: 'Frete',
+  pagamento_pix: 'Pix', pedido_pix_gerado: 'Pedido', reload_pedido: 'Reload pedido', pagina: 'Página' };
+const rotEtapa = s => ROTULO_ETAPA[s] || s;
+// nome de exibição de um cliente a partir do identificador gravado nas execuções
+function nomeCliente(chave, r) {
+  const c = E.clientes.find(x => x.chave === chave || x.id === chave);
+  return (c && c.nome) || (r && r.client_display) || chave;
+}
+const host = u => { try { return new URL(u).host.replace(/^www\./, ''); } catch (e) { return u || ''; } };
+
+// ---------------------------------------------------------------- estado
+const E = { clientes: [], execucoes: [], plataformas: [], job: null, logTotal: 0, evTotal: 0,
+  filtroPlat: '', exModo: '', selecionadas: [], ultimoJobInicio: null, mostrarForm: false };
+
+// ---------------------------------------------------------------- rotas
+function rota() { return (location.hash.slice(1).split('?')[0]) || 'clientes'; }
+function params() { return new URLSearchParams(location.hash.split('?')[1] || ''); }
+function mostrar() {
+  const r = rota();
+  $$('section[id^="v-"]').forEach(s => s.hidden = s.id !== 'v-' + r);
+  $$('.nav-item[data-rota]').forEach(a => a.classList.toggle('on', a.dataset.rota === r));
+  if (r === 'auditoria') {
+    const c = params().get('cliente'); if (c) { $('#f-cliente').value = c; }
+    if (params().get('nova')) E.mostrarForm = true;
+  }
+  if (r === 'comparar') prepararComparar();
+  desenhar();
+}
+window.addEventListener('hashchange', mostrar);
+
+// ---------------------------------------------------------------- dados derivados
+function ultimaPorCliente() {
+  const m = {};
+  for (const r of E.execucoes) if (!m[r.client] || r.pasta > m[r.client].pasta) m[r.client] = r;   // pasta = timestamp
+  return m;
+}
+function ultimoFluxo(cliente) {
+  // diagnóstico = última auditoria completa que terminou ok (senão, a última completa)
+  const fl = E.execucoes.filter(r => r.client === cliente && r.mode === 'flow').sort((a, b) => b.pasta.localeCompare(a.pasta));
+  return fl.find(r => (r.outcome || '').startsWith('ok')) || fl[0];
+}
+
+// ---------------------------------------------------------------- CLIENTES
+function desenharClientes() {
+  const ult = ultimaPorCliente();
+  const ultFluxo = E.clientes.map(c => ultimoFluxo(c.chave) || ultimoFluxo(c.id)).filter(Boolean);
+  const erros = ultFluxo.reduce((s, r) => s + r.erros, 0), lojasErro = ultFluxo.filter(r => r.erros).length;
+  const alertas = ultFluxo.reduce((s, r) => s + r.alertas, 0);
+  const dur = E.execucoes.filter(r => r.mode === 'flow' && r.duracao && (r.outcome || '').startsWith('ok')).map(r => r.duracao);
+  const plats = [...new Set(E.clientes.map(c => c.plataforma))];
+  $('#kpis').innerHTML = `
+    <div class="card kpi"><div class="t">Lojas configuradas ${icone('store')}</div><div class="v">${E.clientes.length}</div><div class="d">${esc(plats.map(nomePlataforma).join(', ') || '—')}</div></div>
+    <div class="card kpi ${erros ? 'erro' : 'ok'}"><div class="t">Erros críticos abertos ${icone('erro')}</div><div class="v">${erros}</div><div class="d">${erros ? `Em ${lojasErro} loja(s) na última auditoria completa` : 'Nenhum na última auditoria completa'}</div></div>
+    <div class="card kpi ${alertas ? 'alerta' : 'ok'}"><div class="t">Alertas ${icone('alerta')}</div><div class="v">${alertas}</div><div class="d">Divergências, duplicidades e dados faltando</div></div>
+    <div class="card kpi"><div class="t">Duração média ${icone('relogio')}</div><div class="v">${dur.length ? duracao(dur.reduce((a, b) => a + b, 0) / dur.length) : '—'}</div><div class="d">Fluxo completo até o pedido Pix</div></div>`;
+
+  const pl = ['', ...plats];
+  $('#filtro-plat').innerHTML = pl.map(p => `<button class="${E.filtroPlat === p ? 'on' : ''}" data-p="${esc(p)}">${p ? esc(nomePlataforma(p)) : `Todas (${E.clientes.length})`}</button>`).join('');
+  $$('#filtro-plat button').forEach(b => b.onclick = () => { E.filtroPlat = b.dataset.p; desenharClientes(); });
+
+  const q = $('#busca-cli').value.toLowerCase();
+  const lista = E.clientes.filter(c => (!E.filtroPlat || c.plataforma === E.filtroPlat) && (!q || (c.nome + c.home + c.id).toLowerCase().includes(q)));
+  $('#tb-clientes').innerHTML = lista.map(c => {
+    const r = ult[c.chave] || ult[c.id], f = ultimoFluxo(c.chave) || ultimoFluxo(c.id);
+    const diag = f ? sevBadges(f.erros, f.alertas, 0) + (f.purchase ? ' <span class="badge contorno">Purchase ✓</span>' : '') : '<span class="txt-3 peq">Sem auditoria completa</span>';
+    return `<tr>
+      <td class="dupla"><b>${esc(c.nome)}</b><small>${esc(host(c.home))}${c.nome !== c.chave ? ' · ' + esc(c.chave) : ''}</small></td>
+      <td>${esc(nomePlataforma(c.plataforma))}</td>
+      <td class="mono peq">${esc((c.gtm || []).join(', ') || '—')}</td>
+      <td class="mono peq">${r ? `${quando(r.started)} <span class="txt-3">· ${esc(MODO_ROTULO[r.mode] || r.mode)}</span>` : '<span class="txt-3">Nunca</span>'}</td>
+      <td>${diag}</td>
+      <td class="dir min"><div class="acoes" style="justify-content:flex-end">
+        ${r ? `<a class="btn sm" href="/output/${esc(r.pasta)}/report.html">Relatório</a>` : ''}
+        <a class="btn sm pri" href="#auditoria?nova=1&cliente=${encodeURIComponent(c.id)}">${icone('play', 'sm')}Rodar</a></div></td></tr>`;
+  }).join('') || `<tr><td colspan="6"><div class="vazio"><b>Nenhum cliente${q || E.filtroPlat ? ' com esse filtro' : ''}</b>Use "Adicionar novo cliente" acima.</div></td></tr>`;
+}
+$('#busca-cli').oninput = desenharClientes;
+$('#nc-toggle').onclick = () => { const c = $('#nc-corpo'); c.hidden = !c.hidden; $('#nc-toggle').textContent = c.hidden ? 'Mostrar' : 'Ocultar'; if (!c.hidden) $('#nc-id').focus(); };
+$('#nc-salvar').onclick = async () => {
+  $('#nc-erro').textContent = '';
+  const v = id => $('#nc-' + id).value.trim();
+  const r = await post('/api/cliente', { nome: v('nome'), id: v('id'), plataforma: $('#nc-plataforma').value, home: v('home'), product: v('product'),
+    category: v('category'), gtm: v('gtm'), senha: $('#nc-senha').value, cep: v('cep'), number: v('number'), shipping: v('shipping') });
+  if (r.erro) { $('#nc-erro').textContent = r.erro; return; }
+  $$('#nc-corpo input').forEach(i => i.value = '');
+  $('#nc-corpo').hidden = true; $('#nc-toggle').textContent = 'Mostrar';
+  toast(`Cliente "${r.id}" criado`); await atualizar(true);
+};
+
+// ---------------------------------------------------------------- AUDITORIA: formulário
+function modoAtual() { return document.querySelector('input[name=modo]:checked').value; }
+function ajustarForm() {
+  const m = modoAtual();
+  $('#f-url-campo').hidden = m !== 'url';
+  $('#f-reload-op').hidden = m !== 'completo';
+  $('#f-bloq-compra-op').hidden = m !== 'manual';
+  $('#f-aviso-pedido').hidden = m !== 'completo';
+  $('#f-gclid-campo').hidden = !$('#f-gclid-on').checked;
+  $('#f-rodar-txt').textContent = m === 'manual' ? 'Abrir navegador e gravar' : 'Rodar auditoria';
+}
+$$('input[name=modo]').forEach(r => r.onchange = ajustarForm);
+$('#f-gclid-on').onchange = ajustarForm;
+$('#f-rodar').onclick = async () => {
+  $('#f-erro').textContent = '';
+  const r = await post('/api/rodar', { cliente: $('#f-cliente').value, modo: modoAtual(), url: $('#f-url').value,
+    consent: $('#f-consent').value, visivel: $('#f-visivel').checked, captcha: $('#f-captcha').checked,
+    bloquear_tudo: $('#f-bloq-tudo').checked, bloquear_compra: $('#f-bloq-compra').checked,
+    reload: $('#f-reload').checked, gclid_on: $('#f-gclid-on').checked, gclid: $('#f-gclid').value });
+  if (r.erro) { $('#f-erro').textContent = r.erro; return; }
+  E.mostrarForm = false; E.logTotal = 0; E.evTotal = 0; $('#au-log').textContent = ''; $('#au-stream').innerHTML = '';
+  history.replaceState(null, '', '#auditoria'); atualizar(true);
+};
+
+// ---------------------------------------------------------------- AUDITORIA: ao vivo
+const PERG = {
+  captcha: { txt: 'Captcha/antifraude detectado. Resolva no navegador que abriu e clique em continuar.', bt: [['Resolvi, continuar', '']] },
+  manual: { txt: 'Navegue e compre no navegador que abriu. Quando terminar, clique em Finalizar para exportar.', bt: [['Finalizar e exportar', '']] },
+};
+function desenharAuditoria() {
+  const j = E.job;
+  const vivo = j && !E.mostrarForm;
+  $('#au-form').hidden = vivo; $('#au-vivo').hidden = !vivo;
+  if (!vivo) {
+    $('#au-titulo').textContent = 'Nova auditoria'; $('#au-sub').textContent = '';
+    $('#au-acoes').innerHTML = j ? `<button class="btn" onclick="E.mostrarForm=false;desenhar()">${icone('activity')}Ver execução ${j.rodando ? 'em andamento' : 'anterior'}</button>` : '';
+    $('#f-rodar').disabled = !!(j && j.rodando);
+    $('#f-erro').textContent = j && j.rodando ? 'Já existe uma auditoria em andamento.' : '';
+    ajustarForm(); return;
+  }
+  const cli = E.clientes.find(c => c.id === j.info.cliente);
+  const prev = j.info.previstas && j.info.previstas.length ? j.info.previstas : Object.keys(j.etapas);
+  const vistas = Object.keys(j.etapas);
+  const ordem = [...prev, ...vistas.filter(s => !prev.includes(s) && !s.startsWith('consent') && s !== 'captcha')];
+  const tot = Object.values(j.etapas).reduce((a, e) => ({ p: a.p + e.push, h: a.h + e.hit }), { p: 0, h: 0 });
+  const idx = ordem.indexOf(j.etapa_atual);
+  const falhou = !j.rodando && j.rc !== 0;
+  $('#au-titulo').innerHTML = `${j.rodando ? 'Auditoria em andamento' : (falhou ? 'Auditoria interrompida' : 'Auditoria concluída')} · ${esc(cli ? cli.nome : j.info.cliente)}
+    ${j.rodando && idx >= 0 ? `<span class="badge info" style="vertical-align:middle;margin-left:6px">Etapa ${idx + 1} de ${ordem.length}</span>` : ''}`;
+  $('#au-sub').textContent = [cli && nomePlataforma(cli.plataforma), MODO_ROTULO[{ completo: 'flow', manual: 'manual', url: 'url' }[j.info.modo]],
+    `${j.rodando ? 'Decorrido' : 'Duração'} ${duracao(j.decorrido)}`, `${tot.p} pushes`, `${tot.h} hits`].filter(Boolean).join(' · ');
+  const saida = j.saidas[j.saidas.length - 1];
+  $('#au-acoes').innerHTML = j.rodando
+    ? `<button class="btn perigo" id="au-parar">${icone('parar')}Parar</button>`
+    : `${saida ? `<a class="btn" href="/output/${esc(saida)}/report.html">${icone('file')}Abrir relatório</a>
+       <button class="btn" id="au-copiar-pac">${icone('copiar')}Copiar pacote para IA</button>` : ''}
+       <button class="btn pri" onclick="E.mostrarForm=true;desenhar()">${icone('play')}Nova auditoria</button>`;
+  if ($('#au-parar')) $('#au-parar').onclick = () => { if (confirm('Parar a auditoria em andamento?')) post('/api/parar'); };
+  if ($('#au-copiar-pac')) $('#au-copiar-pac').onclick = () => copiarPacote(saida);
+
+  $('#au-funil').innerHTML = ordem.map((s, i) => {
+    const e = j.etapas[s];
+    let cls = 'pend', ic = icone('circulo'), c = 'Aguardando';
+    if (e) { cls = 'feito'; ic = icone('ok'); c = `${e.push} push${e.push === 1 ? '' : 'es'} · ${e.hit} hits`; }
+    if (s === j.etapa_atual && j.rodando) { cls = 'atual'; ic = '<span class="gira"></span>'; c = `${e ? e.push + ' · ' + e.hit + ' · ' : ''}Rodando…`; }
+    if (s === j.etapa_atual && falhou) { cls = 'falha'; ic = icone('erro'); }
+    return `<div class="passo ${cls}"><div class="n"><span>${i + 1}. ${esc(rotEtapa(s))}</span>${ic}</div><div class="c">${esc(c)}</div></div>`;
+  }).join('');
+
+  const p = PERG[j.pergunta];
+  $('#au-pergunta').innerHTML = p ? `<div class="aviso alerta" style="margin-bottom:16px">${icone('alerta')}<div><b>${esc(p.txt)}</b>
+    <div class="bts">${p.bt.map(([l, v]) => `<button class="btn pri" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div></div></div>` : '';
+  $$('#au-pergunta button').forEach(b => b.onclick = async () => { b.disabled = true; await post('/api/responder', { texto: b.dataset.v }); atualizar(true); });
+
+  // screenshot da etapa mais recente com imagem
+  const comShot = ordem.filter(s => j.etapas[s] && j.etapas[s].shots.length);
+  const ult = comShot[comShot.length - 1];
+  if (ult) {
+    const src = '/output/' + j.etapas[ult].shots[j.etapas[ult].shots.length - 1];
+    if ($('#au-shot').dataset.src !== src) {
+      $('#au-shot').dataset.src = src; $('#au-shot').className = ''; $('#au-shot').style.padding = '12px';
+      $('#au-shot').innerHTML = `<img class="shot" src="${esc(src)}" alt="screenshot ${esc(ult)}" style="max-height:340px;object-fit:cover;object-position:top">`;
+      $('#au-shot img').onclick = () => zoom(src);
+      $('#au-shot-rot').textContent = rotEtapa(ult);
+    }
+  }
+}
+function anexarStream(evs) {
+  const box = $('#au-stream-box'), fim = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  const html = evs.map(e => {
+    const hora = new Date(e.ts).toLocaleTimeString('pt-BR');
+    const tipo = e.k === 'push' ? plat('DL') : `<span class="txt-3 peq">Hit ·</span> ${plat(e.plat)}`;
+    const val = e.value != null ? ` <span class="txt-3">· ${esc(e.value)} ${esc(e.currency || '')}</span>` : '';
+    const st = e.k === 'push' ? '<span class="txt-ok peq">Capturado</span>' : (e.bloqueado ? '<span class="txt-alerta peq">Bloqueado</span>' : '<span class="txt-ok peq">Enviado</span>');
+    return `<tr><td class="mono peq txt-3">${hora}</td><td style="white-space:nowrap">${tipo}</td><td class="mono peq">${esc(e.name)}${e.iframe ? '<span class="flag">Iframe</span>' : ''}${val}</td>
+      <td class="mono peq txt-3">${esc(e.id || '')}</td><td class="dir">${st}</td></tr>`;
+  }).join('');
+  $('#au-stream').insertAdjacentHTML('beforeend', html);
+  if ($('#au-auto').checked && fim) box.scrollTop = box.scrollHeight;
+}
+$('#au-copiar-log').onclick = () => { copiarTexto($('#au-log').textContent); toast('Log copiado'); };
+async function copiarPacote(pasta) {
+  const r = await fetch(`/output/${pasta}/pacote_ia.md`);
+  if (!r.ok) return toast('Pacote ainda não gerado');
+  const t = await r.text(); await copiarTexto(t);
+  toast(`Pacote copiado (${Math.round(t.length / 1024)} KB) — cole junto com o JSON do container`);
+}
+
+// ---------------------------------------------------------------- EXECUÇÕES
+function desenharExecucoes() {
+  const cs = [...new Set(E.execucoes.map(r => r.client))];
+  const atual = $('#ex-cliente').value;
+  $('#ex-cliente').innerHTML = '<option value="">Todos os clientes</option>' + cs.map(c => `<option value="${esc(c)}">${esc(nomeCliente(c))}</option>`).join('');
+  $('#ex-cliente').value = atual;
+  $('#ex-modo').innerHTML = [['', 'Todos'], ['flow', 'Completo'], ['manual', 'Manual'], ['url', 'Uma página']]
+    .map(([v, l]) => `<button class="${E.exModo === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('');
+  $$('#ex-modo button').forEach(b => b.onclick = () => { E.exModo = b.dataset.v; desenharExecucoes(); });
+  const q = $('#ex-busca').value.toLowerCase(), c = $('#ex-cliente').value, sp = $('#ex-purchase').checked;
+  const lista = E.execucoes.filter(r => (!c || r.client === c) && (!E.exModo || r.mode === E.exModo) && (!sp || r.purchase)
+    && (!q || JSON.stringify(r).toLowerCase().includes(q)));
+  $('#tb-exec').innerHTML = lista.map(r => {
+    const ok = (r.outcome || '').startsWith('ok');
+    const op = [r.consent && r.consent !== 'none' ? `Consentimento: ${CONSENT_ROTULO[r.consent] || r.consent}` : '',
+      r.block === 'all' ? 'Bloqueio: todos os hits' : (r.block === 'purchase' ? 'Bloqueio: só a compra' : ''),
+      r.reload_test ? 'Teste de reload' : '', r.gclid ? 'Teste de gclid' : ''].filter(Boolean);
+    return `<tr>
+      <td class="min"><input type="checkbox" data-sel="${esc(r.pasta)}" ${E.selecionadas.includes(r.pasta) ? 'checked' : ''}></td>
+      <td class="dupla"><b class="num">${quando(r.started)}</b><small>${r.etapas} etapas · ${r.pushes} pushes · ${r.hits} hits${r.purchase ? ' · Purchase ✓' : ''}</small></td>
+      <td style="white-space:nowrap">${esc(nomeCliente(r.client, r))} <span class="txt-3">· ${esc(MODO_ROTULO[r.mode] || r.mode)}</span>${r.duracao ? `<div class="txt-3 peq mono">${duracao(r.duracao)}</div>` : ''}</td>
+      <td>${op.map(o => `<span class="badge contorno">${esc(o)}</span>`).join(' ') || '<span class="txt-3">—</span>'}</td>
+      <td class="${ok ? 'txt-ok' : 'txt-erro'} peq" title="${esc(cap(r.outcome))}" style="max-width:280px">${esc(resultadoTexto(r.outcome).slice(0, 90))}</td>
+      <td style="white-space:nowrap">${sevBadges(r.erros, r.alertas, r.infos)}</td>
+      <td class="dir min"><div class="acoes" style="justify-content:flex-end">
+        <a class="btn sm" href="/output/${esc(r.pasta)}/report.html">Relatório</a>
+        ${r.tem_pacote ? `<button class="btn sm" data-pac="${esc(r.pasta)}" title="Copiar pacote para IA">${icone('copiar', 'sm')}IA</button>` : ''}</div></td></tr>`;
+  }).join('') || '<tr><td colspan="7"><div class="vazio"><b>Nenhuma execução</b>Rode uma auditoria em "Auditoria ao vivo".</div></td></tr>';
+  $$('[data-sel]').forEach(cb => cb.onchange = () => {
+    E.selecionadas = E.selecionadas.filter(x => x !== cb.dataset.sel);
+    if (cb.checked) E.selecionadas.push(cb.dataset.sel);
+    if (E.selecionadas.length > 2) E.selecionadas = E.selecionadas.slice(-2);
+    desenharExecucoes();
+  });
+  $$('[data-pac]').forEach(b => b.onclick = () => copiarPacote(b.dataset.pac));
+  $('#ex-barra').hidden = !E.selecionadas.length;
+  $('#ex-barra-txt').textContent = E.selecionadas.length === 2 ? '2 execuções selecionadas' : '1 selecionada — marque mais uma';
+  $('#ex-comparar').disabled = E.selecionadas.length !== 2;
+}
+['#ex-busca', '#ex-cliente', '#ex-purchase'].forEach(s => $(s).addEventListener('input', desenharExecucoes));
+$('#ex-limpar').onclick = () => { E.selecionadas = []; desenharExecucoes(); };
+$('#ex-comparar').onclick = () => {
+  const [a, b] = [...E.selecionadas].sort((x, y) => x.split('/').pop().localeCompare(y.split('/').pop()));
+  location.hash = `comparar?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}&auto=1`;
+};
+
+// ---------------------------------------------------------------- COMPARAR
+function opcaoRun(r) { return `<option value="${esc(r.pasta)}">${esc(nomeCliente(r.client, r))} · ${quando(r.started)} · ${esc(MODO_ROTULO[r.mode] || r.mode)} · ${r.erros} erro(s), ${r.alertas} alerta(s)${r.purchase ? ' · Purchase ✓' : ''}</option>`; }
+function prepararComparar() {
+  const ops = E.execucoes.map(opcaoRun).join('');
+  if ($('#cp-a').dataset.n !== String(E.execucoes.length)) {
+    $('#cp-a').innerHTML = ops; $('#cp-b').innerHTML = ops; $('#cp-a').dataset.n = String(E.execucoes.length);
+    const fl = E.execucoes.filter(r => r.mode === 'flow');
+    if (fl.length >= 2) { $('#cp-b').value = fl[0].pasta; $('#cp-a').value = fl[1].pasta; }
+  }
+  const p = params();
+  if (p.get('a')) $('#cp-a').value = p.get('a');
+  if (p.get('b')) $('#cp-b').value = p.get('b');
+  if (p.get('auto')) { history.replaceState(null, '', `#comparar?a=${encodeURIComponent($('#cp-a').value)}&b=${encodeURIComponent($('#cp-b').value)}`); rodarComparacao(); }
+}
+$('#cp-inverter').onclick = () => { const a = $('#cp-a').value; $('#cp-a').value = $('#cp-b').value; $('#cp-b').value = a; };
+$('#cp-rodar').onclick = rodarComparacao;
+let CMP = null, cpFiltro = 'todos';
+async function rodarComparacao() {
+  $('#cp-res').innerHTML = '<div class="card pad"><div class="esqueleto" style="width:40%"></div><div class="esqueleto" style="width:70%;margin-top:10px"></div></div>';
+  const r = await post('/api/comparar', { a: $('#cp-a').value, b: $('#cp-b').value });
+  if (r.erro) { $('#cp-res').innerHTML = `<div class="aviso alerta">${icone('alerta')}${esc(r.erro)}</div>`; return; }
+  CMP = r; desenharComparacao();
+}
+function linhaDiff(tipo, i, det) {
+  const b = { novo: '<span class="badge ok">Novo</span>', sumiu: '<span class="badge erro">Sumiu</span>', mudou: '<span class="badge alerta">Mudou</span>' }[tipo];
+  const partes = i.partes;
+  const pl = ['GA4', 'Meta', 'Ads', 'TikTok'].includes(partes[0]) ? plat(partes[0]) : plat('DL');
+  const resto = ['GA4', 'Meta', 'Ads', 'TikTok'].includes(partes[0]) ? partes.slice(1) : partes;
+  return `<tr><td class="min">${b}</td><td>${pl}</td><td class="mono peq"><b>${esc(resto[resto.length - 1])}</b> <span class="txt-3">${esc(resto.slice(0, -1).join(' · '))}</span></td>
+    <td class="peq">${esc(i.etapa ? rotEtapa(i.etapa) : '—')}</td><td class="mono peq txt-2">${esc(cap(det))}</td></tr>`;
+}
+function desenharComparacao() {
+  if (!CMP) return;
+  const d = CMP.dados, pr = d.problemas;
+  const sev = x => x.filter(p => p.sev !== 'INFO').length;
+  $('#cp-titulo').textContent = `Comparar execuções · ${nomeCliente(d.b.client, d.b)}`;
+  $('#cp-sub').textContent = `Antes: ${quando(d.a.started)} (${MODO_ROTULO[d.a.mode] || d.a.mode}) → Depois: ${quando(d.b.started)} (${MODO_ROTULO[d.b.mode] || d.b.mode})`;
+  $('#cp-acoes').innerHTML = `<button class="btn" id="cp-copiar">${icone('copiar')}Copiar comparação</button><button class="btn" id="cp-baixar">${icone('baixar')}Baixar .md</button>`;
+  $('#cp-copiar').onclick = () => { copiarTexto(CMP.md); toast('Comparação copiada'); };
+  $('#cp-baixar').onclick = () => baixar(CMP.arquivo.split('/').pop(), CMP.md);
+  const linhasProb = [
+    ...pr.resolvidos.map(p => ({ ...p, r: 'resolvido' })), ...pr.novos.map(p => ({ ...p, r: 'novo' })), ...pr.continuam.map(p => ({ ...p, r: 'pendente' }))];
+  const filt = linhasProb.filter(p => cpFiltro === 'todos' || p.r === cpFiltro);
+  const RB = { resolvido: '<span class="badge ok">Resolvido</span>', novo: '<span class="badge erro">Novo</span>', pendente: '<span class="badge alerta">Pendente</span>' };
+  const dif = [...d.hits.novos.map(i => linhaDiff('novo', i, `Só depois: ${i.n}×`)), ...d.hits.sumiu.map(i => linhaDiff('sumiu', i, `Era ${i.n}×`)),
+    ...d.hits.mudou.map(i => linhaDiff('mudou', i, i.det.join(' · '))),
+    ...d.dl.novos.map(i => linhaDiff('novo', i, `Só depois: ${i.n}×`)), ...d.dl.sumiu.map(i => linhaDiff('sumiu', i, `Era ${i.n}×`)),
+    ...d.dl.mudou.map(i => linhaDiff('mudou', i, i.det.join(' · ')))];
+  $('#cp-res').innerHTML = `
+    <div class="kpis">
+      <div class="card kpi ok"><div class="t">Problemas resolvidos ${icone('ok')}</div><div class="v">${pr.resolvidos.length}</div><div class="d">${sev(pr.resolvidos)} erro(s)/alerta(s) sumiram</div></div>
+      <div class="card kpi ${sev(pr.continuam) ? 'alerta' : 'ok'}"><div class="t">Ainda pendentes ${icone('alerta')}</div><div class="v">${pr.continuam.length}</div><div class="d">${sev(pr.continuam)} erro(s)/alerta(s) continuam</div></div>
+      <div class="card kpi ${sev(pr.novos) ? 'erro' : 'ok'}"><div class="t">Novas regressões ${icone('escudo')}</div><div class="v">${pr.novos.length}</div><div class="d">${sev(pr.novos) ? `${sev(pr.novos)} erro(s)/alerta(s) novos` : 'Nenhuma quebra introduzida'}</div></div>
+      <div class="card kpi"><div class="t">Hits e eventos ${icone('camadas')}</div><div class="v">${dif.length}</div><div class="d">${d.hits.novos.length + d.dl.novos.length} novos · ${d.hits.sumiu.length + d.dl.sumiu.length} sumiram · ${d.hits.mudou.length + d.dl.mudou.length} mudaram</div></div>
+    </div>
+    <h2 class="secao">Problemas detectados <span class="dir"><span class="seg" id="cp-seg">${[['todos', `Todos (${linhasProb.length})`], ['resolvido', `Resolvidos (${pr.resolvidos.length})`],
+      ['novo', `Novos (${pr.novos.length})`], ['pendente', `Pendentes (${pr.continuam.length})`]].map(([v, l]) => `<button class="${cpFiltro === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</span></span></h2>
+    <div class="card tabela-wrap" style="margin-bottom:24px"><table class="t"><thead><tr><th>Severidade</th><th>Problema</th><th class="dir">Resultado</th></tr></thead><tbody>
+      ${filt.map(p => `<tr><td class="min">${badgeSev(p.sev)}</td><td>${md(cap(p.msg))}</td><td class="dir min">${RB[p.r]}</td></tr>`).join('') || '<tr><td colspan="3"><div class="vazio">Nada nesta categoria.</div></td></tr>'}
+    </tbody></table></div>
+    <h2 class="secao">Diferenças de hits e eventos do dataLayer <span class="dir">${d.por_etapa ? 'Comparado por etapa' : 'Etapas diferentes: comparado na execução inteira'} · transaction_id, eventID, cid e horários são ignorados</span></h2>
+    <div class="card tabela-wrap" style="margin-bottom:24px"><table class="t"><thead><tr><th></th><th>Origem</th><th>Evento</th><th>Etapa</th><th>Detalhe</th></tr></thead><tbody>
+      ${dif.join('') || '<tr><td colspan="5"><div class="vazio"><b>Sem diferenças</b>Os mesmos hits e eventos nas duas execuções.</div></td></tr>'}
+    </tbody></table></div>
+    ${d.tags.novas.length || d.tags.sumiram.length ? `<h2 class="secao">Tags carregadas</h2><div class="card pad"><div class="lista-teste">
+      ${d.tags.novas.map(t => `<div><span class="badge ok">Nova</span><span class="mono peq">${esc(t)}</span></div>`).join('')}
+      ${d.tags.sumiram.map(t => `<div><span class="badge erro">Sumiu</span><span class="mono peq">${esc(t)}</span></div>`).join('')}</div></div>` : ''}`;
+  $$('#cp-seg button').forEach(b => b.onclick = () => { cpFiltro = b.dataset.v; desenharComparacao(); });
+}
+
+// ---------------------------------------------------------------- geral
+function zoom(src) { $('#zoom img').src = src; $('#zoom').hidden = false; }
+$('#zoom').onclick = () => $('#zoom').hidden = true;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#zoom').hidden = true; });
+
+function desenharNav() {
+  const j = E.job;
+  $('#nav-vivo').innerHTML = j && j.rodando ? '<span class="ponto-vivo"></span>' : '';
+  const ult = E.execucoes.find(r => r.mode === 'flow') || E.execucoes[0];
+  $('#nav-relatorio').href = ult ? `/output/${ult.pasta}/report.html` : '#execucoes';
+  $('#nav-rel-badge').innerHTML = ult && ult.erros ? `<span class="badge erro">${ult.erros}</span>` : '';
+}
+function desenhar() {
+  desenharNav();
+  const r = rota();
+  if (r === 'clientes') desenharClientes();
+  if (r === 'auditoria') desenharAuditoria();
+  if (r === 'execucoes') desenharExecucoes();
+}
+
+let timer = null, emVoo = false, assinaturaRuns = '', assinaturaCli = '';
+async function atualizar(forcar) {
+  clearTimeout(timer);
+  if (emVoo) { timer = setTimeout(atualizar, 300); return; }
+  emVoo = true;
+  try {
+    const e = await (await fetch(`/api/estado?desde=${E.logTotal}&desde_ev=${E.evTotal}`)).json();
+    const sigC = JSON.stringify(e.clientes), sigR = JSON.stringify(e.execucoes);
+    const mudouDados = sigC !== assinaturaCli || sigR !== assinaturaRuns;
+    if (sigC !== assinaturaCli) {
+      E.clientes = e.clientes; E.plataformas = e.plataformas || []; assinaturaCli = sigC;
+      const sel = $('#f-cliente').value || params().get('cliente');
+      $('#f-cliente').innerHTML = E.clientes.map(c => `<option value="${esc(c.id)}">${esc(c.nome)} · ${esc(nomePlataforma(c.plataforma))}</option>`).join('')
+        || '<option value="">Nenhum cliente — cadastre em Clientes</option>';
+      if (sel && E.clientes.some(c => c.id === sel)) $('#f-cliente').value = sel;
+      $('#nc-plataforma').innerHTML = E.plataformas.map(p => `<option value="${esc(p)}">${esc(nomePlataforma(p))}</option>`).join('');
+    }
+    if (sigR !== assinaturaRuns) { E.execucoes = e.execucoes; assinaturaRuns = sigR; }
+    const j = e.job;
+    if (j && j.inicio !== E.ultimoJobInicio) { E.ultimoJobInicio = j.inicio; E.logTotal = 0; E.evTotal = 0; $('#au-log').textContent = ''; $('#au-stream').innerHTML = ''; }
+    if (j && j.log.length && E.logTotal < j.total) {
+      const pre = $('#au-log'), fim = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+      pre.textContent += j.log.join('\n') + '\n'; E.logTotal = j.total;
+      if (fim) pre.scrollTop = pre.scrollHeight;
+    }
+    if (j && j.eventos.length && E.evTotal < j.total_ev) { anexarStream(j.eventos); E.evTotal = j.total_ev; }
+    E.job = j;
+    if (mudouDados || forcar || rota() === 'auditoria' || (j && j.rodando)) desenhar();
+    else desenharNav();
+    timer = setTimeout(atualizar, j && j.rodando ? 1000 : 4000);
+  } catch (err) {
+    toast('Painel desconectado — o python -m rastro panel ainda está rodando?');
+    timer = setTimeout(atualizar, 5000);
+  } finally { emVoo = false; }
+}
+
+hidratarIcones();
+document.querySelectorAll('[data-rotulo-tema]').forEach(e => e.textContent = document.documentElement.dataset.tema === 'escuro' ? 'Escuro' : 'Claro');
+atualizar(true).then(mostrar);
+</script>
+</body>
+</html>

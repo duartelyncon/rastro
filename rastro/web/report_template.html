@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITULO__</title>
+<style>/*__CSS__*/</style>
+<script>/*__JS__*/</script>
+</head>
+<body>
+<!-- Relatório de UMA execução. Arquivo autocontido: abre com duplo clique, sem servidor e sem internet. -->
+<div class="app">
+  <aside class="side">
+    <div class="marca"><span class="logo" data-i="logo"></span><div><b>Rastro</b><small>Relatório de auditoria</small></div></div>
+    <a class="nav-item" href="__INDEX__"><span data-i="voltar"></span>Painel</a>
+    <div class="sep" style="margin:8px 4px"></div>
+    <button class="nav-item" data-aba="resumo"><span data-i="grid"></span>Resumo</button>
+    <button class="nav-item" data-aba="problemas"><span data-i="alerta"></span>Problemas<span class="fim" id="nav-prob"></span></button>
+    <button class="nav-item" data-aba="linha"><span data-i="activity"></span>Linha do tempo</button>
+    <button class="nav-item" data-aba="tags"><span data-i="camadas"></span>Tags</button>
+    <button class="nav-item" data-aba="shots"><span data-i="imagem"></span>Screenshots</button>
+    <button class="nav-item" data-aba="pacote"><span data-i="estrela"></span>Pacote para IA</button>
+    <div class="rodape">
+      <button class="nav-item caixa" onclick="alternarTema()"><span data-i="lua"></span>Alternar tema<span class="fim txt-3 peq" data-rotulo-tema></span></button>
+    </div>
+  </aside>
+
+  <main class="main"><div class="pagina">
+    <div class="cab">
+      <div><h1 id="titulo"></h1><div class="sub mono" id="sub"></div></div>
+      <div class="acoes">
+        <a class="btn" id="b-comparar" href="#"><span data-i="compare"></span>Comparar</a>
+        <button class="btn" id="b-baixar"><span data-i="baixar"></span>Baixar .md</button>
+        <button class="btn pri" id="b-copiar"><span data-i="estrela"></span>Copiar pacote para IA</button>
+      </div>
+    </div>
+
+    <!-- ============ RESUMO ============ -->
+    <section data-sec="resumo">
+      <div class="kpis" id="r-kpis"></div>
+      <h2 class="secao">Funil × plataforma <span class="dir">Célula tracejada = nenhum evento daquela plataforma na etapa ·
+        <label style="cursor:pointer"><input type="checkbox" id="r-auto"> Mostrar automáticos</label></span></h2>
+      <div class="card tabela-wrap" style="margin-bottom:24px"><table class="t" id="r-matriz"></table></div>
+      <div id="r-testes"></div>
+      <h2 class="secao">Principais problemas <span class="dir"><button class="link-btn" data-ir="problemas">Ver todos →</button></span></h2>
+      <div class="card tabela-wrap" id="r-top"></div>
+    </section>
+
+    <!-- ============ PROBLEMAS ============ -->
+    <section data-sec="problemas" hidden>
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+        <div class="chips" id="p-sev"></div><div class="chips" id="p-plat"></div>
+        <div class="busca" style="margin-left:auto;width:280px"><span data-i="busca"></span><input class="in" id="p-busca" placeholder="Buscar problema…"></div>
+      </div>
+      <div class="card tabela-wrap"><table class="t"><thead><tr><th>Severidade</th><th>Problema</th><th>Etapa</th><th>Plataforma</th></tr></thead><tbody id="p-tb"></tbody></table></div>
+    </section>
+
+    <!-- ============ LINHA DO TEMPO ============ -->
+    <section data-sec="linha" hidden>
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+        <div class="chips" id="l-plat"></div>
+        <label class="check" style="padding:0"><input type="checkbox" id="l-int"><span>Mostrar internos <small>(gtm.*, gtag config, scripts)</small></span></label>
+        <div class="busca" style="margin-left:auto;width:300px"><span data-i="busca"></span><input class="in" id="l-busca" placeholder="Buscar evento, ID, parâmetro, valor…"></div>
+      </div>
+      <div class="grade2" style="grid-template-columns: minmax(240px, 300px) 1fr">
+        <div><h2 class="secao">Etapas do funil</h2><div class="etapas" id="l-etapas"></div></div>
+        <div>
+          <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+            <div><h2 class="secao" style="margin:0" id="l-tit"></h2><div class="mono peq txt-3" id="l-url"></div></div>
+            <div class="seg" id="l-abas" style="margin-left:auto"></div>
+          </div>
+          <div class="card" id="l-corpo"></div>
+          <div class="txt-3 peq" style="margin-top:8px">Clique numa linha para ver o payload completo. ⁿ = push via gtag(). Cópias que o próprio Google envia (google.com/g/collect, rmkt…) ficam só no requests.json.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TAGS ============ -->
+    <section data-sec="tags" hidden><div class="card pad"><div class="lista-teste" id="t-lista"></div></div></section>
+
+    <!-- ============ SCREENSHOTS ============ -->
+    <section data-sec="shots" hidden><div class="galeria" id="s-gal"></div></section>
+
+    <!-- ============ PACOTE ============ -->
+    <section data-sec="pacote" hidden>
+      <div class="aviso alerta" style="margin-bottom:14px;background:var(--info-cont);border-color:transparent">
+        <span data-i="info" style="color:var(--info)"></span>
+        <div class="peq">Cole este texto numa conversa com a IA <b>junto com o JSON exportado do container GTM</b> (Administrador → Exportar contêiner).
+          Dados pessoais de teste já vêm redigidos.</div></div>
+      <div class="codigo"><div class="barra"><span class="mono" id="k-nome"></span><span class="txt-3" id="k-tam"></span>
+        <span style="margin-left:auto"></span><button class="btn sm" id="k-baixar"><span data-i="baixar"></span>Baixar</button>
+        <button class="btn sm pri" id="k-copiar"><span data-i="copiar"></span>Copiar</button></div>
+        <pre class="json mono" id="k-txt" style="max-height:70vh"></pre></div>
+    </section>
+  </div></main>
+</div>
+<div class="modal img" id="zoom" hidden><img alt="screenshot ampliado"></div>
+
+<script>
+const D = /*__DATA__*/null;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const ROTULO_ETAPA = { home: 'Home', categoria: 'Categoria', pdp: 'Produto', add_to_cart_carrinho: 'Carrinho', reload_carrinho: 'Reload carrinho',
+  checkout_email: 'Checkout', checkout_identificacao: 'Identificação', checkout_dados_cep: 'Dados e CEP', frete_endereco: 'Frete',
+  pagamento_pix: 'Pagamento Pix', pedido_pix_gerado: 'Pedido gerado', reload_pedido: 'Reload pedido', pagina: 'Página' };
+const rotEtapa = s => ROTULO_ETAPA[s] || s;
+const PLATS = ['DL', 'GA4', 'Meta', 'Ads', 'TikTok'];
+const caminho = u => { try { const x = new URL(u); return x.pathname + (x.search ? x.search.slice(0, 40) : ''); } catch (e) { return u || ''; } };
+const st = { aba: 'resumo', sev: new Set(['ERRO', 'ALERTA', 'INFO']), pplat: '', etapa: null, laba: 'todos',
+  lplat: new Set(PLATS), internos: false, busca: '' };
+
+// ---------- cabeçalho
+const M = D.meta;
+const dur = (() => { try { return (new Date(M.finished.replace(' ', 'T')) - new Date(M.started.replace(' ', 'T'))) / 1000; } catch (e) { return null; } })();
+const gtmLinha = (D.tags.find(t => t.startsWith('- GTM')) || '').match(/`([^`]+)`/);
+$('#titulo').innerHTML = `Relatório · ${esc(M.client_display || M.client)} <span class="badge neutro mono" style="vertical-align:middle">${esc(D.pasta || '')}</span>`;
+$('#sub').textContent = [nomePlataforma(M.platform), gtmLinha && gtmLinha[1], quando(M.started), MODO_ROTULO[M.mode] || M.mode,
+  dur ? 'Duração ' + duracao(dur) : '', `Consentimento: ${CONSENT_ROTULO[M.consent] || M.consent}`, `Bloqueio: ${BLOQUEIO_ROTULO[M.block] || M.block}`,
+  'Resultado: ' + resultadoTexto(M.outcome).slice(0, 80)].filter(Boolean).join(' · ');
+document.title = `Rastro · ${M.client_display || M.client} ${quando(M.started)}`;
+const cont = { ERRO: 0, ALERTA: 0, INFO: 0 }; D.problems.forEach(p => cont[p.sev]++);
+$('#nav-prob').innerHTML = cont.ERRO ? `<span class="badge erro">${cont.ERRO}</span>` : (cont.ALERTA ? `<span class="badge alerta">${cont.ALERTA}</span>` : '');
+const viaServidor = location.protocol.startsWith('http');
+$('#b-comparar').href = viaServidor ? `/#comparar?b=${encodeURIComponent(M.client + '/' + D.pasta)}` : '__INDEX__';
+if (!viaServidor) $('#b-comparar').title = 'Abra pelo painel (python -m rastro panel) para comparar';
+const copiarPac = async () => { if (!D.pacote) return toast('Pacote não gerado'); await copiarTexto(D.pacote); toast(`Pacote copiado (${Math.round(D.pacote.length / 1024)} KB) — cole junto com o JSON do container`); };
+const baixarPac = () => baixar(D.pacote_nome || 'pacote_ia.md', D.pacote);
+$('#b-copiar').onclick = copiarPac; $('#k-copiar').onclick = copiarPac; $('#b-baixar').onclick = baixarPac; $('#k-baixar').onclick = baixarPac;
+
+// ---------- navegação entre seções
+function ir(aba) {
+  st.aba = aba;
+  $$('[data-sec]').forEach(s => s.hidden = s.dataset.sec !== aba);
+  $$('.nav-item[data-aba]').forEach(b => b.classList.toggle('on', b.dataset.aba === aba));
+  history.replaceState(null, '', '#' + aba + (aba === 'linha' && st.etapa ? '=' + st.etapa : ''));
+  window.scrollTo(0, 0);
+}
+$$('.nav-item[data-aba]').forEach(b => b.onclick = () => ir(b.dataset.aba));
+document.addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { if (b.dataset.etapa) { st.etapa = b.dataset.etapa; desenharLinha(); } ir(b.dataset.ir); } });
+
+// ---------- dados derivados
+const itens = D.items;
+const etapasNomes = D.steps.map(s => s.name);
+function platDoProblema(msg) {
+  if (/^push\b|empurrado em/i.test(msg)) return 'DL';   // problema do dataLayer, mesmo que cite GA4 no texto
+  const m = msg.match(/\b(GA4|Meta|Ads|TikTok)\b/); if (m) return m[1];
+  if (/dataLayer/i.test(msg)) return 'DL';
+  if (/conversão Ads|Google Ads|gclid/i.test(msg)) return 'Ads';
+  return '';
+}
+const probEtapa = {}; D.problems.forEach(p => p.steps.forEach(s => { (probEtapa[s] = probEtapa[s] || { ERRO: 0, ALERTA: 0, INFO: 0 })[p.sev]++; }));
+
+// ---------- RESUMO
+function desenharResumo() {
+  const vis = itens.filter(i => !i.internal);
+  const nPlat = p => vis.filter(i => i.plat === p).length;
+  const temPurchase = vis.some(i => /^purchase$/i.test(i.name) && i.plat !== 'DL');
+  const cids = new Set(itens.filter(i => i.plat === 'GA4' && i.detail && i.detail.cid).map(i => i.detail.cid));
+  $('#r-kpis').innerHTML = `
+    <div class="card kpi"><div class="t">Etapas ${icone('activity')}</div><div class="v">${D.steps.length}</div><div class="d">${dur ? 'Em ' + duracao(dur) : '&nbsp;'}</div></div>
+    <div class="card kpi"><div class="t">Pushes no dataLayer ${icone('camadas')}</div><div class="v">${nPlat('DL')}</div><div class="d">Eventos de negócio (sem gtm.*)</div></div>
+    <div class="card kpi"><div class="t">Hits por plataforma ${icone('seta')}</div><div class="v">${vis.filter(i => i.plat !== 'DL' && i.plat !== 'Script').length}</div>
+      <div class="d">${['GA4', 'Meta', 'Ads', 'TikTok'].map(p => `${plat(p)} ${nPlat(p)}`).join(' &nbsp;')}</div></div>
+    <div class="card kpi ${cont.ERRO ? 'erro' : (cont.ALERTA ? 'alerta' : 'ok')}"><div class="t">Problemas ${icone('alerta')}</div><div class="v">${cont.ERRO + cont.ALERTA}</div>
+      <div class="d">${cont.ERRO} erro(s) · ${cont.ALERTA} alerta(s) · ${cont.INFO} info</div></div>
+    <div class="card kpi ${temPurchase ? 'ok' : 'alerta'}"><div class="t">Purchase ${icone(temPurchase ? 'ok' : 'alerta')}</div><div class="v" style="font-size:18px">${temPurchase ? 'Capturado' : 'Não capturado'}</div>
+      <div class="d">${cids.size === 1 ? 'GA4: 1 client_id (cid) ✓' : (cids.size ? `GA4: ${cids.size} cids diferentes` : '&nbsp;')}</div></div>`;
+
+  // matriz funil × plataforma (sem eventos automáticos, a não ser que o usuário peça)
+  const AUTO = /^(timing_complete|page_view|PageView|Pageview|scroll|form_start|form_submit|gtm\.js|SubscribedButtonClick|EngagedSession|LandingPageView|user_engagement|checkout)$/;
+  const mostrarAuto = $('#r-auto').checked;
+  const linhas = D.steps.map(s => {
+    const cels = PLATS.map(p => {
+      const nomes = [...new Set(vis.filter(i => i.step === s.name && i.plat === p && (mostrarAuto || !AUTO.test(i.name))).map(i => i.name + (i.gtag ? 'ⁿ' : '')))];
+      return nomes.length ? `<td class="mono peq">${nomes.map(n => esc(n)).join('<br>')}</td>`
+        : `<td><span style="display:block;border:1px dashed color-mix(in srgb, var(--warning) 45%, transparent);border-radius:4px;height:18px;opacity:.6"></span></td>`;
+    }).join('');
+    const pe = probEtapa[s.name] || {};
+    return `<tr class="clicavel" data-ir="linha" data-etapa="${esc(s.name)}"><td style="white-space:nowrap"><b>${esc(rotEtapa(s.name))}</b>
+      ${pe.ERRO ? `<span class="badge erro">${pe.ERRO}</span>` : ''}${pe.ALERTA ? ` <span class="badge alerta">${pe.ALERTA}</span>` : ''}</td>${cels}</tr>`;
+  }).join('');
+  $('#r-matriz').innerHTML = `<thead><tr><th>Etapa</th>${PLATS.map(p => `<th>${plat(p)}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody>`;
+
+  // testes especiais
+  $('#r-testes').innerHTML = D.testes && D.testes.filter(t => t.trim()).length ? `<h2 class="secao">Testes especiais</h2>
+    <div class="card pad" style="margin-bottom:24px"><div class="lista-teste">${D.testes.filter(t => t.trim()).map(t => {
+      const ruim = /✖|DISPAROU/.test(t), bom = /✔/.test(t);
+      return `<div style="padding-left:${/^\s{2}/.test(t) ? 22 : 0}px">${/^\s{2}/.test(t) ? '' : icone(ruim ? 'erro' : 'info', ruim ? 'txt-erro' : '')}<span class="${ruim ? 'txt-erro' : (bom ? 'txt-ok' : '')}">${md(t.replace(/^\s*-\s*/, ''))}</span></div>`;
+    }).join('')}</div></div>` : '';
+
+  const top = D.problems.filter(p => p.sev !== 'INFO').slice(0, 6);
+  $('#r-top').innerHTML = top.length ? `<table class="t"><tbody>${top.map(linhaProblema).join('')}</tbody></table>`
+    : '<div class="vazio"><b>Nenhum erro ou alerta</b>Só observações informativas.</div>';
+}
+$('#r-auto').onchange = desenharResumo;
+function linhaProblema(p) {
+  const pl = platDoProblema(p.msg);
+  return `<tr><td class="min">${badgeSev(p.sev)}</td><td>${md(cap(p.msg))}${p.count > 1 ? ` <span class="flag">×${p.count}</span>` : ''}</td>
+    <td class="peq" style="white-space:nowrap">${p.steps.map(s => s === '-' ? '<span class="txt-3">Geral</span>' : `<button class="link-btn" data-ir="linha" data-etapa="${esc(s)}">${esc(rotEtapa(s))}</button>`).join(', ')}</td>
+    <td class="min">${pl ? plat(pl) : ''}</td></tr>`;
+}
+
+// ---------- PROBLEMAS
+function desenharProblemas() {
+  $('#p-sev').innerHTML = ['ERRO', 'ALERTA', 'INFO'].map(s => `<span class="chip ${st.sev.has(s) ? '' : 'off'}" data-s="${s}">${badgeSev(s)} ${cont[s]}</span>`).join('');
+  $$('#p-sev .chip').forEach(c => c.onclick = () => { st.sev.has(c.dataset.s) ? st.sev.delete(c.dataset.s) : st.sev.add(c.dataset.s); desenharProblemas(); });
+  $('#p-plat').innerHTML = ['', ...PLATS].map(p => `<span class="chip ${st.pplat === p ? '' : 'off'}" data-p="${p}">${p ? plat(p) : 'Todas'}</span>`).join('');
+  $$('#p-plat .chip').forEach(c => c.onclick = () => { st.pplat = c.dataset.p; desenharProblemas(); });
+  const q = $('#p-busca').value.toLowerCase();
+  const l = D.problems.filter(p => st.sev.has(p.sev) && (!st.pplat || platDoProblema(p.msg) === st.pplat) && (!q || p.msg.toLowerCase().includes(q)));
+  $('#p-tb').innerHTML = l.map(linhaProblema).join('') || '<tr><td colspan="4"><div class="vazio">Nenhum problema com esses filtros.</div></td></tr>';
+}
+$('#p-busca').oninput = desenharProblemas;
+
+// ---------- LINHA DO TEMPO
+$('#l-plat').innerHTML = [...PLATS, 'Script'].map(p => `<span class="chip" data-p="${p}">${plat(p)}</span>`).join('');
+$$('#l-plat .chip').forEach(c => c.onclick = () => { st.lplat.has(c.dataset.p) ? st.lplat.delete(c.dataset.p) : st.lplat.add(c.dataset.p); desenharLinha(); });
+$('#l-int').onchange = e => { st.internos = e.target.checked; if (st.internos) st.lplat.add('Script'); desenharLinha(); };
+$('#l-busca').oninput = e => { st.busca = e.target.value.toLowerCase(); desenharLinha(); };
+function filtrar(lista) {
+  return lista.filter(i => st.lplat.has(i.plat) && (st.internos || !i.internal) && (!st.busca || i.search.includes(st.busca)));
+}
+function desenharLinha() {
+  $$('#l-plat .chip').forEach(c => c.classList.toggle('off', !st.lplat.has(c.dataset.p)));
+  const todos = filtrar(itens);
+  $('#l-etapas').innerHTML = `<button class="etapa ${st.etapa ? '' : 'on'}" data-e="">${icone('camadas')}<span><span class="nome">Todas as etapas</span><small>${todos.length} itens</small></span></button>` +
+    D.steps.map((s, i) => {
+      const its = itens.filter(x => x.step === s.name && !x.internal);
+      const np = its.filter(x => x.plat === 'DL').length, nh = its.length - np;
+      const pe = probEtapa[s.name] || {};
+      const ic = pe.ERRO ? icone('erro', 'txt-erro') : (pe.ALERTA ? icone('alerta', 'txt-alerta') : icone('ok', 'txt-ok'));
+      const rot = pe.ERRO ? `<span class="st txt-erro">${pe.ERRO} erro${pe.ERRO > 1 ? 's' : ''}</span>` : (pe.ALERTA ? `<span class="st txt-alerta">${pe.ALERTA} alerta${pe.ALERTA > 1 ? 's' : ''}</span>` : '<span class="st txt-3">OK</span>');
+      return `<button class="etapa ${st.etapa === s.name ? 'on' : ''}" data-e="${esc(s.name)}">${ic}<span><span class="nome">${i + 1}. ${esc(rotEtapa(s.name))}</span>
+        <small>${np} push${np === 1 ? '' : 'es'} · ${nh} hits</small></span>${rot}</button>`;
+    }).join('');
+  $$('#l-etapas .etapa').forEach(b => b.onclick = () => { st.etapa = b.dataset.e || null; desenharLinha(); history.replaceState(null, '', '#linha' + (st.etapa ? '=' + st.etapa : '')); });
+
+  const s = D.steps.find(x => x.name === st.etapa);
+  const base = filtrar(itens.filter(i => !st.etapa || i.step === st.etapa));
+  const nDL = base.filter(i => i.plat === 'DL').length, nHit = base.length - nDL;
+  $('#l-tit').textContent = s ? `${etapasNomes.indexOf(s.name) + 1}. ${rotEtapa(s.name)}` : 'Todas as etapas';
+  $('#l-url').textContent = s ? caminho(s.url) : `${D.steps.length} etapas`;
+  const abas = [['todos', `Tudo (${base.length})`], ['dl', `dataLayer (${nDL})`], ['hits', `Hits (${nHit})`]];
+  if (s && s.shots.length) abas.push(['shot', 'Screenshot']);
+  if (!abas.some(a => a[0] === st.laba)) st.laba = 'todos';
+  $('#l-abas').innerHTML = abas.map(([v, l]) => `<button class="${st.laba === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('');
+  $$('#l-abas button').forEach(b => b.onclick = () => { st.laba = b.dataset.v; desenharLinha(); });
+
+  if (st.laba === 'shot') {
+    $('#l-corpo').innerHTML = `<div style="padding:12px">${s.shots.map(f => `<img class="shot" src="${esc(f)}" alt="screenshot" data-zoom="${esc(f)}" style="margin-bottom:10px">`).join('')}</div>`;
+  } else {
+    const l = base.filter(i => st.laba === 'todos' || (st.laba === 'dl' ? i.plat === 'DL' : i.plat !== 'DL'));
+    let html = '', ultEtapa = null;
+    for (const i of l) {
+      if (!st.etapa && i.step !== ultEtapa) {
+        ultEtapa = i.step;
+        html += `<div style="padding:8px 12px;background:var(--s);border-bottom:1px solid var(--line-soft);font-weight:600">${etapasNomes.indexOf(i.step) + 1}. ${esc(rotEtapa(i.step))}</div>`;
+      }
+      const fl = (i.flags || []).map(f => `<span class="flag ${/dl|falhou|HTTP|sem resposta/i.test(f) ? 'ruim' : (f === 'gclaw' ? 'bom' : '')}">${esc(f)}</span>`).join('');
+      html += `<div class="ev ${i.internal ? 'int' : ''}" data-k="${i.k}"><span class="tm">${i.t.toFixed(2)}s</span>${plat(i.plat)}
+        <span class="nm mono">${esc(i.name ?? '(Sem nome)')}${i.gtag ? 'ⁿ' : ''}${fl}</span><span class="id">${esc(i.id || '')}</span><span class="sm">${esc(i.summary || '')}</span></div>`;
+    }
+    $('#l-corpo').innerHTML = html || '<div class="vazio"><b>Nada aqui</b>Nenhum item com os filtros atuais.</div>';
+  }
+}
+$('#l-corpo').addEventListener('click', e => {
+  const z = e.target.closest('[data-zoom]'); if (z) return zoom(z.dataset.zoom);
+  const r = e.target.closest('.ev'); if (!r || e.target.closest('.ev-det')) return;
+  if (r.nextElementSibling && r.nextElementSibling.classList.contains('ev-det')) { r.nextElementSibling.remove(); return; }
+  const it = itens.find(x => x.k == r.dataset.k);
+  r.insertAdjacentHTML('afterend', `<div class="ev-det"><div class="codigo"><div class="barra"><span class="mono">${esc(it.name)}</span>
+    <span class="txt-3">${esc(it.plat === 'DL' ? 'Push no ' + (it.id || 'dataLayer') : 'Hit ' + it.plat + ' → ' + (it.id || ''))}</span><span style="margin-left:auto"></span>
+    <button class="btn sm" data-copiar-k="${it.k}">${icone('copiar', 'sm')}Copiar JSON</button></div><pre class="json mono">${jsonColorido(it.detail)}</pre></div></div>`);
+});
+document.addEventListener('click', e => { const b = e.target.closest('[data-copiar-k]'); if (b) { copiarTexto(JSON.stringify(itens.find(x => x.k == b.dataset.copiarK).detail, null, 2)); toast('JSON copiado'); } });
+
+// ---------- TAGS
+$('#t-lista').innerHTML = D.tags.map(t => {
+  const ok = /esperado/.test(t), direto = /DIRETO/.test(t);
+  return `<div>${icone(ok ? 'ok' : (direto ? 'alerta' : 'info'), ok ? 'txt-ok' : (direto ? 'txt-alerta' : 'txt-3'))}<span>${md(t.replace(/^- /, ''))}</span></div>`;
+}).join('');
+
+// ---------- SCREENSHOTS
+$('#s-gal').innerHTML = D.steps.flatMap((s, i) => s.shots.map(f => `<figure><img class="shot" src="${esc(f)}" alt="screenshot ${esc(s.name)}" data-zoom="${esc(f)}" loading="lazy">
+  <figcaption>${i + 1}. ${esc(rotEtapa(s.name))}</figcaption></figure>`)).join('') || '<div class="vazio">Sem screenshots.</div>';
+$('#s-gal').addEventListener('click', e => { const z = e.target.closest('[data-zoom]'); if (z) zoom(z.dataset.zoom); });
+
+// ---------- PACOTE
+$('#k-nome').textContent = D.pacote_nome || 'pacote_ia.md';
+$('#k-tam').textContent = D.pacote ? `${Math.round(D.pacote.length / 1024)} KB` : 'Não gerado';
+$('#k-txt').textContent = D.pacote || '';
+
+function zoom(src) { $('#zoom img').src = src; $('#zoom').hidden = false; }
+$('#zoom').onclick = () => $('#zoom').hidden = true;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#zoom').hidden = true; });
+
+// ---------- inicial
+hidratarIcones();
+document.querySelectorAll('[data-rotulo-tema]').forEach(e => e.textContent = document.documentElement.dataset.tema === 'escuro' ? 'Escuro' : 'Claro');
+desenharResumo(); desenharProblemas(); desenharLinha();
+const h = location.hash.slice(1).split('=');
+if (h[1]) st.etapa = decodeURIComponent(h[1]);
+if (h[0] === 'linha') desenharLinha();
+ir(['resumo', 'problemas', 'linha', 'tags', 'shots', 'pacote'].includes(h[0]) ? h[0] : 'resumo');
+</script>
+</body>
+</html>

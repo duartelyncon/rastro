@@ -1,0 +1,10 @@
+# normaliza finais de linha no repositório
+* text=auto
+
+# scripts de shell (hook do git) precisam de LF para rodar
+scripts/pre-commit text eol=lf
+*.sh text eol=lf
+
+# binários
+*.png binary
+*.gif binary

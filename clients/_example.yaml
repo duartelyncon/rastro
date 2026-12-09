@@ -1,0 +1,45 @@
+# Modelo de config por cliente. Copie para clients/<cliente>.yaml (arquivo ignorado pelo git).
+name: exemplo                     # identificador (nome do arquivo e da pasta de saída; sem espaços)
+display_name: Loja Exemplo       # nome de exibição no painel e nos relatórios
+platform: loja_integrada          # adaptador: loja_integrada (tray, nuvemshop, vtex: futuros)
+
+urls:
+  home: https://www.minhaloja.com.br/
+  category: https://www.minhaloja.com.br/categoria-x     # opcional: senão pega o 1º link do menu
+  product: https://www.minhaloja.com.br/produto-simples   # produto simples (sem variação), com estoque
+  # regex da página de pedido finalizado (usada no --manual + --block-purchase-hits)
+  confirmation_pattern: "/checkout/.*(finalizacao|sucesso|pedido)|/pedido/"
+
+# IDs esperados (opcional) — o report avisa se aparecer algo diferente / faltar
+expected:
+  gtm: [GTM-XXXXXXX]
+
+# nomes extras de dataLayer (além de "dataLayer"; nomes customizados também são detectados sozinhos)
+datalayer_names: []
+
+# banner de consentimento (seletores CSS / texto). Vazio = tenta os padrões do adaptador.
+consent:
+  accept: []
+  reject: []
+
+# sobrescrever seletores do adaptador, se a loja tiver tema diferente
+selectors: {}
+
+# Dados de TESTE. cpf: auto = gera um CPF válido por algoritmo a cada execução.
+# Nome e e-mail padrão podem ficar em clients/_defaults.local.yaml (fora do git) e valem para todos
+# os clientes; o que for definido aqui tem prioridade.
+test_data:
+  name: Teste Tracking
+  # e-mail de um provedor real e que VOCÊ controla (os e-mails do pedido vão para lá).
+  # A 1ª compra em cada loja cria a conta; as seguintes fazem login com a senha abaixo.
+  email: teste@seudominio.com.br
+  cpf: auto
+  phone: auto         # auto = celular aleatório (11 9xxxx-xxxx) a cada execução
+  cep: "01310100"
+  number: "1000"
+  complement: "Teste"
+  state: SP
+  # senha da conta de teste NESTA loja (mín. 5 caracteres). Defina uma e não mude depois:
+  # a 1ª compra cria a conta com ela e as seguintes fazem login.
+  password: "TROQUE-esta-senha"
+  shipping: 0          # índice da opção de frete (0 = primeira) ou um texto, ex.: "SEDEX"
