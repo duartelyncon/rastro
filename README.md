@@ -303,4 +303,4 @@ a mesma senha usada na primeira compra naquela loja.
 
 ---
 
-<div align="center"><sub>Rastro · uso interno</sub></div>
+<div align="center"><sub>Feito por <a href="https://github.com/duartelyncon">duartelyncon</a></sub></div>
