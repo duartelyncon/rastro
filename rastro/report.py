@@ -140,8 +140,15 @@ def testes_linhas(rec, meta: dict, hits: list[dict]) -> list[str]:
             L.append("  - Não executado (o fluxo parou antes das etapas de reload)")
         for t in res:
             disparou = t["pushes"] + t["hits"]
-            L.append(f"  - {t['step']}: `{t['alvo']}` " + ("✖ DISPAROU DE NOVO — " + ", ".join(disparou)
-                                                           if disparou else "✔ não disparou de novo"))
+            # só é falha da loja se o push voltou ou se um hit da loja saiu de novo; o resto fica para confirmar
+            da_loja = t["pushes"] or any("(da loja" in x for x in t["hits"])
+            if not disparou:
+                situacao = "✔ não disparou de novo"
+            elif da_loja:
+                situacao = "✖ DISPAROU DE NOVO — " + ", ".join(disparou)
+            else:
+                situacao = "⚠ saiu de novo, sem origem da loja comprovada (ver achados) — " + ", ".join(disparou)
+            L.append(f"  - {t['step']}: `{t['alvo']}` {situacao}")
         if res and not any(t["step"] == "reload_pedido" for t in res):
             L.append("  - reload_pedido: não executado (o fluxo não chegou à página do pedido)")
     tg = checks.teste_gclid(hits, meta.get("gclid"))
@@ -169,87 +176,169 @@ def agrupar(probs: list[dict]) -> "OrderedDict":
     return agrup
 
 
+ROTULO_ORIGEM = {"loja": "da loja", "automatico": "automático da plataforma", "nao_identificada": "origem não identificada"}
+ORDEM_PLAT = ("GA4", "Meta", "Ads", "TikTok")
+
+
+def _envios(itens: list[dict]) -> str:
+    c = Counter(i["envio"] for i in itens)
+    return ", ".join(f"{n} {e}" for e, n in c.items())
+
+
+def resumo(hits: list[dict], achados: list[dict]) -> dict:
+    """Dados do resumo de topo: compras por plataforma e origem (nunca somadas) e contagem de achados."""
+    conv = checks.resumo_conversoes(hits)
+    linhas = []
+    for plat in ORDEM_PLAT:
+        if plat not in conv:
+            continue
+        d = conv[plat]
+        cel = {}
+        for origem, itens in d.items():
+            partes = []
+            for nome in sorted({i["nome"] for i in itens}):   # eventos diferentes nunca na mesma contagem
+                grupo = [i for i in itens if i["nome"] == nome]
+                extras = []
+                pedidos = sorted({str(i["pedido"]) for i in grupo if i.get("pedido")})
+                if pedidos:
+                    extras.append("pedido " + ", ".join(pedidos))
+                regras = sorted({str(i["regra"]) for i in grupo if i.get("regra")})
+                if regras:
+                    extras.append("regra " + ", ".join(regras))
+                if origem == "loja" and any(i.get("forca") != "forte" for i in grupo):
+                    extras.append("ligação com a loja só por nome e horário")
+                extras.append(_envios(grupo))
+                partes.append(f"{len(grupo)} {nome} ({'; '.join(extras)})")
+            cel[origem] = " · ".join(partes)
+        linhas.append({"plat": plat, **cel})
+    por_conf = Counter(a["confianca"] for a in achados)
+    confirmados = [a for a in achados if a["confianca"] == "confirmado"]
+    return {"compras": linhas,
+            "confirmados": len(confirmados),
+            "erros": sum(1 for a in confirmados if a["sev"] == "ERRO"),
+            "alertas": sum(1 for a in confirmados if a["sev"] == "ALERTA"),
+            "provaveis": por_conf.get("provável", 0), "inconclusivos": por_conf.get("inconclusivo", 0),
+            "principais": [a["msg"] for a in confirmados if a["sev"] in ("ERRO", "ALERTA")][:3]}
+
+
+def resumo_linhas(r: dict) -> list[str]:
+    L = ["## Resumo", ""]
+    if r["compras"]:
+        L.append("Compras recebidas por plataforma — origens nunca somadas; “bloqueado pelo teste” não chegou à plataforma:")
+        L.append("")
+        L.append("| Plataforma | Da loja | Automático da plataforma | Origem não identificada |")
+        L.append("|---|---|---|---|")
+        for c in r["compras"]:
+            L.append(f"| {c['plat']} | {c.get('loja') or '–'} | {c.get('automatico') or '–'} | {c.get('nao_identificada') or '–'} |")
+    else:
+        L.append("Nenhum evento de compra nesta execução.")
+    L.append("")
+    L.append(f"Achados: **{r['confirmados']} confirmado(s)** ({r['erros']} erro(s), {r['alertas']} alerta(s)) · "
+             f"{r['provaveis']} provável(is) · {r['inconclusivos']} inconclusivo(s) — prováveis e inconclusivos só "
+             "trazem o passo para confirmar, sem recomendação de correção.")
+    if r["principais"]:
+        L.append("")
+        L.append("Principais confirmados:")
+        L += [f"{n}. {m}" for n, m in enumerate(r["principais"], 1)]
+    L.append("")
+    return L
+
+
+def achados_linhas(achados: list[dict]) -> list[str]:
+    L = [f"## Achados ({len(achados)})", ""]
+    if not achados:
+        return L + ["Nenhum achado.", ""]
+    for n, a in enumerate(achados, 1):
+        L.append(f"### {n}. [{a['sev']} · {a['confianca']}] {a['msg']}")
+        L.append("**Evidência:**")
+        L += [f"- {e}" for e in a["evidencia"]]
+        if a["fazer"]:
+            L.append(f"**O que fazer:** {a['fazer']}")
+        if a["confirmar"]:
+            L.append(f"**Como confirmar (sem corrigir ainda):** {a['confirmar']}")
+        L.append(f"**O que NÃO mexer:** {a['nao_mexer']}")
+        L.append("")
+    return L
+
+
+def hits_por_origem_linhas(hits: list[dict]) -> list[str]:
+    L = ["## Hits por plataforma, evento e origem", "",
+         "| Plataforma | Evento | Destino | Origem | Enviados | Bloqueados pelo teste | Outros |", "|---|---|---|---|---|---|---|"]
+    grupos: "OrderedDict[tuple, list]" = OrderedDict()
+    for h in sorted(hits, key=lambda x: (ORDEM_PLAT.index(x["plat"]) if x["plat"] in ORDEM_PLAT else 9, str(x["name"]))):
+        if h["name"] in (None, "timing_complete", "gtag.config"):
+            continue
+        grupos.setdefault((h["plat"], h["name"], h["tag"], h["origem"]), []).append(h)
+    for (plat, nome, tag, origem), hs in grupos.items():
+        env = sum(1 for h in hs if h["envio"] == "enviado")
+        blq = sum(1 for h in hs if h["envio"] == "bloqueado pelo teste")
+        L.append(f"| {plat} | `{nome}` | `{tag}` | {ROTULO_ORIGEM[origem]} | {env} | {blq} | {len(hs) - env - blq} |")
+    L.append("")
+    return L
+
+
 def build(rec, cfg: dict, meta: dict, eventos: list[dict]) -> str:
-    probs = checks.run(rec, cfg, meta.get("consent", "none"), meta)
-    evs = checks.eventos_dl(rec.pushes)
-    hits = checks.hits_logicos(rec.requests)
+    achados = checks.run(rec, cfg, meta.get("consent", "none"), meta)
+    evs, hits = checks.analisar(rec)
     ap = apelidos(hits)
     L: list[str] = []
 
-    # ----------------------------------------------------------- cabeçalho
+    # ----------------------------------------------------------- cabeçalho + resumo (10 s)
     L.append(f"# Auditoria de tracking — {cfg.get('display_name') or cfg['name']}")
     L.append(f"{meta['started']} | plataforma {meta.get('platform')} | modo {meta['mode']} | "
              f"consent={meta['consent']} | bloqueio de hits={meta['block']} | resultado: {meta['outcome']}")
     if rec.consent_note:
         L.append(f"Obs.: {rec.consent_note}")
     L.append("")
+    L += resumo_linhas(resumo(hits, achados))
 
-    # ----------------------------------------------------------- tags
+    # ----------------------------------------------------------- achados
+    L += achados_linhas(achados)
+
+    # ----------------------------------------------------------- detalhes
+    L.append("---")
+    L.append("# Detalhes")
+    L.append("")
     L.append("## Tags detectadas")
     L += tags_linhas(rec, cfg, hits)
     L.append("")
-
-    # ----------------------------------------------------------- problemas (agrupados)
-    agrup = agrupar(probs)
-    cont = Counter(s for s, _ in agrup)
-    L.append(f"## Problemas — {cont.get('ERRO', 0)} erro(s), {cont.get('ALERTA', 0)} alerta(s), {cont.get('INFO', 0)} info")
-    if not agrup:
-        L.append("Nenhum problema detectado.")
-    for (sev, msg), steps in agrup.items():
-        etapas = ", ".join(OrderedDict.fromkeys(steps))
-        vezes = f" (×{len(steps)})" if len(steps) > 1 else ""
-        L.append(f"- **{sev}** [{etapas}] {msg}{vezes}")
-    L.append("")
-
-    # ----------------------------------------------------------- tabela de etapas
+    L += hits_por_origem_linhas(hits)
     L += testes_linhas(rec, meta, hits)
-    L.append("## Etapas")
-    L.append("| # | etapa | URL | pushes (dataLayer) | GA4 | Meta | Ads | TikTok |")
-    L.append("|---|---|---|---|---|---|---|---|")
-    nomes_etapas = list(OrderedDict.fromkeys(s["step"] for s in rec.steps))
-    url_etapa = {}
-    for s in rec.steps:
-        url_etapa[s["step"]] = s.get("url_after") or s.get("url")
 
-    def junta(nomes):
-        c = Counter(nomes)
-        return ", ".join(f"{n}×{k}" if k > 1 else str(n) for n, k in c.items()) or "–"
-
-    for i, st in enumerate(nomes_etapas, 1):
-        ps = [f"{p['event']}" + ("ⁿ" if p.get("gtag") else "") for p in evs if p["step"] == st]
-        cols = []
-        for plat in ("GA4", "Meta", "Ads", "TikTok"):
-            cols.append(junta([h["name"] for h in hits if h["step"] == st and h["plat"] == plat and h["name"]
-                               and h["name"] not in ("timing_complete", "gtag.config")]))
-        L.append(f"| {i} | {st} | {_caminho(url_etapa.get(st))[:45]} | {junta(ps)} | " + " | ".join(cols) + " |")
-    L.append("")
-    L.append("ⁿ = push via gtag() (ex.: `LIgtagDataLayer` = gtag nativo da plataforma). "
-             "Ads = remarketing/ccm/conversão; `timing_complete`/`gtag.config` omitidos.")
-    L.append("")
-
-    # ----------------------------------------------------------- linha do tempo compacta
-    L.append("## Linha do tempo (resumida)")
-    L.append("`DL` = push no dataLayer · hits espelho do Google, gtm.*, gtag config e eventos sem nome omitidos")
+    L.append("## Linha do tempo")
+    L.append("Agrupada pela página real; cada hit traz origem e situação de envio. `DL` = push no dataLayer.")
     t0 = eventos[0]["ts"] if eventos else 0
-    itens = []
-    for p in evs:
-        itens.append((p["ts"], 0, p))
-    for h in hits:
-        if h["name"] in ("timing_complete", "gtag.config", None):
-            continue
-        itens.append((h["ts"], 1, h))
-    for s in rec.steps:
-        itens.append((s["ts"], -1, s))
+    itens = [(p["ts"], 0, p) for p in evs]
+    itens += [(h["ts"], 1, h) for h in hits if h["name"] not in ("timing_complete", "gtag.config", None)]
     itens.sort(key=lambda x: (x[0], x[1]))
+    pagina = acao = None
+    from .origin import caminho
+    navs = sorted(rec.navs, key=lambda n: n["ts"])
+
+    def topo(ts, padrao):   # página principal no momento do push (pushes de iframe usam a página de cima)
+        url = None
+        for n in navs:
+            if n["ts"] > ts:
+                break
+            url = n["url"]
+        return caminho(url) if url else caminho(padrao)
+
     for ts, tipo, x in itens:
         t = f"{(ts - t0) / 1000:7.2f}s"
-        if tipo == -1:
-            L.append(f"\n**▶ {x['step']}** `{_caminho(x.get('url_after') or x.get('url'))}`")
-        elif tipo == 0:
+        pg = x["pagina"] if tipo == 1 else topo(ts, x.get("url"))
+        if pg != pagina:
+            pagina = pg
+            L.append(f"\n**Página {pagina}**")
+        if tipo == 1 and x["acao"] != acao:
+            acao = x["acao"]
+            L.append(f"- ação: {acao}")
+        if tipo == 0:
             iframe = " [iframe]" if not x.get("is_top", True) else ""
-            L.append(f"- {t} DL[{x['dl_name']}] **{x['event']}**{iframe} {_resumo_push(x)}".rstrip())
+            L.append(f"  - {t} DL[{x['dl_name']}] **{x['event']}**{iframe} {_resumo_push(x)}".rstrip())
         else:
-            L.append(f"- {t} {x['plat']} {x['name']} `{x['tag']}` {_resumo_hit(x, ap)}".rstrip())
+            origem = {"loja": "loja", "automatico": "AUTOMÁTICO", "nao_identificada": "origem ?"}[x["origem"]]
+            L.append(f"  - {t} {x['plat']} {x['name']} `{x['tag']}` [{origem}] [{x['envio']}] "
+                     f"{_resumo_hit(dict(x, blocked=False, resultado=None), ap)}".rstrip())
     L.append("")
     L.append("Arquivos: `events.json` (linha do tempo completa), `requests.json` (hits decodificados), `screenshots/`.")
     return "\n".join(L) + "\n"

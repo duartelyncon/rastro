@@ -99,7 +99,8 @@ def resumo(rec, meta: dict, usar_etapa: bool) -> dict:
     probs = OrderedDict()
     for p in checks.run(rec, {"name": meta.get("client"), "expected": {}}, meta.get("consent", "none"), meta):
         # números longos (pedido, cid, tempo) mudam a cada execução: normaliza para comparar
-        probs[(p["sev"], re.sub(r"\d{4,}(\.\d+)?", "#", p["msg"]))] = p["step"]
+        # a confiança entra na chave: provável → confirmado também é mudança de diagnóstico
+        probs[(f'{p["sev"]} · {p["confianca"]}', re.sub(r"\d{4,}(\.\d+)?", "#", p["msg"]))] = p["step"]
     return {"dl": dl, "hits": hs, "tags": tags, "probs": probs,
             "steps": list(dict.fromkeys(s["step"] for s in rec.steps))}
 

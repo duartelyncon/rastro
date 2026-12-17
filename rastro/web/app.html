@@ -246,7 +246,7 @@ function desenharClientes() {
   const lista = E.clientes.filter(c => (!E.filtroPlat || c.plataforma === E.filtroPlat) && (!q || (c.nome + c.home + c.id).toLowerCase().includes(q)));
   $('#tb-clientes').innerHTML = lista.map(c => {
     const r = ult[c.chave] || ult[c.id], f = ultimoFluxo(c.chave) || ultimoFluxo(c.id);
-    const diag = f ? sevBadges(f.erros, f.alertas, 0) + (f.purchase ? ' <span class="badge contorno">Purchase ✓</span>' : '') : '<span class="txt-3 peq">Sem auditoria completa</span>';
+    const diag = f ? sevBadges(f.erros, f.alertas, 0, f.a_confirmar) + (f.purchase ? ' <span class="badge contorno">Purchase da loja ✓</span>' : '') : '<span class="txt-3 peq">Sem auditoria completa</span>';
     return `<tr>
       <td class="dupla"><b>${esc(c.nome)}</b><small>${esc(host(c.home))}${c.nome !== c.chave ? ' · ' + esc(c.chave) : ''}</small></td>
       <td>${esc(nomePlataforma(c.plataforma))}</td>
@@ -398,11 +398,11 @@ function desenharExecucoes() {
       r.reload_test ? 'Teste de reload' : '', r.gclid ? 'Teste de gclid' : ''].filter(Boolean);
     return `<tr>
       <td class="min"><input type="checkbox" data-sel="${esc(r.pasta)}" ${E.selecionadas.includes(r.pasta) ? 'checked' : ''}></td>
-      <td class="dupla"><b class="num">${quando(r.started)}</b><small>${r.etapas} etapas · ${r.pushes} pushes · ${r.hits} hits${r.purchase ? ' · Purchase ✓' : ''}</small></td>
+      <td class="dupla"><b class="num">${quando(r.started)}</b><small>${r.etapas} etapas · ${r.pushes} pushes · ${r.hits} hits${r.purchase ? ' · Purchase da loja ✓' : ''}</small></td>
       <td style="white-space:nowrap">${esc(nomeCliente(r.client, r))} <span class="txt-3">· ${esc(MODO_ROTULO[r.mode] || r.mode)}</span>${r.duracao ? `<div class="txt-3 peq mono">${duracao(r.duracao)}</div>` : ''}</td>
       <td>${op.map(o => `<span class="badge contorno">${esc(o)}</span>`).join(' ') || '<span class="txt-3">—</span>'}</td>
       <td class="${ok ? 'txt-ok' : 'txt-erro'} peq" title="${esc(cap(r.outcome))}" style="max-width:280px">${esc(resultadoTexto(r.outcome).slice(0, 90))}</td>
-      <td style="white-space:nowrap">${sevBadges(r.erros, r.alertas, r.infos)}</td>
+      <td style="white-space:nowrap">${sevBadges(r.erros, r.alertas, r.infos, r.a_confirmar)}</td>
       <td class="dir min"><div class="acoes" style="justify-content:flex-end">
         <a class="btn sm" href="/output/${esc(r.pasta)}/report.html">Relatório</a>
         ${r.tem_pacote ? `<button class="btn sm" data-pac="${esc(r.pasta)}" title="Copiar pacote para IA">${icone('copiar', 'sm')}IA</button>` : ''}</div></td></tr>`;
@@ -426,7 +426,7 @@ $('#ex-comparar').onclick = () => {
 };
 
 // ---------------------------------------------------------------- COMPARAR
-function opcaoRun(r) { return `<option value="${esc(r.pasta)}">${esc(nomeCliente(r.client, r))} · ${quando(r.started)} · ${esc(MODO_ROTULO[r.mode] || r.mode)} · ${r.erros} erro(s), ${r.alertas} alerta(s)${r.purchase ? ' · Purchase ✓' : ''}</option>`; }
+function opcaoRun(r) { return `<option value="${esc(r.pasta)}">${esc(nomeCliente(r.client, r))} · ${quando(r.started)} · ${esc(MODO_ROTULO[r.mode] || r.mode)} · ${r.erros} erro(s), ${r.alertas} alerta(s)${r.purchase ? ' · Purchase da loja ✓' : ''}</option>`; }
 function prepararComparar() {
   const ops = E.execucoes.map(opcaoRun).join('');
   if ($('#cp-a').dataset.n !== String(E.execucoes.length)) {

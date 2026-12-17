@@ -31,7 +31,8 @@ def _screens(pasta: Path) -> dict[str, list[str]]:
 
 def dados(rec, cfg: dict, meta: dict, eventos: list[dict], probs: list[dict]) -> dict:
     t0 = eventos[0]["ts"] if eventos else 0
-    hits = checks.hits_logicos(rec.requests)
+    _, hits = checks.analisar(rec)   # hits com origem, página real, ação e situação de envio
+    rotulo = {"loja": "Da loja", "automatico": "Automático da plataforma", "nao_identificada": "Origem não identificada"}
     shots = _screens(rec.out_dir)
 
     # etapas (na ordem) com URL final e screenshots
@@ -71,6 +72,7 @@ def dados(rec, cfg: dict, meta: dict, eventos: list[dict], probs: list[dict]) ->
             resumo += ("  → " if resumo else "→ ") + ", ".join(dict.fromkeys(depois))
         k += 1
         itens.append({"k": k, "t": (p["ts"] - t0) / 1000, "step": p["step"], "plat": "DL", "name": ev or "(Sem event)",
+                      "pagina": None, "acao": None, "origem": None,
                       "id": p.get("dl_name"), "gtag": bool(p.get("gtag")), "internal": interno, "flags": flags,
                       "summary": resumo,
                       "detail": {"dataLayer": p.get("dl_name"), "origem": p.get("origin"), "url": p.get("url"),
@@ -78,29 +80,26 @@ def dados(rec, cfg: dict, meta: dict, eventos: list[dict], probs: list[dict]) ->
                                  "hits_depois": p.get("hits_after")}})
     for h in hits:
         req = rec.requests[h["req"]]
-        flags = []
-        if h.get("blocked"):
-            flags.append("Bloqueado")
+        flags = [rotulo[h["origem"]]]
+        if h["envio"] != "enviado":
+            flags.append(h["envio"][0].upper() + h["envio"][1:])
         if h.get("server_side"):
             flags.append("sGTM")
         if h["plat"] == "GA4" and h.get("dl") and h.get("page_url") and \
                 h["dl"].split("?")[0] != h["page_url"].split("?")[0]:
             flags.append("dl ≠ página")
         st = h.get("status")
-        res = h.get("resultado") or ""
-        if res.startswith("falhou"):
-            flags.append("Falhou")
-        elif res.startswith("HTTP ") and int(res[5:]) >= 400:
-            flags.append(res)
-        elif res == "sem resposta":
-            flags.append("Sem resposta")
         if h["plat"] == "Ads" and h.get("gclaw"):
             flags.append("gclaw")
         k += 1
         itens.append({"k": k, "t": (h["ts"] - t0) / 1000, "step": h["step"], "plat": h["plat"], "name": h["name"],
+                      "pagina": h["pagina"], "acao": h["acao"], "origem": h["origem"], "envio": h["envio"],
                       "id": h["tag"], "internal": h["name"] in INTERNOS_HIT, "flags": flags,
                       "summary": report._resumo_hit(dict(h, blocked=False, server_side=False, resultado=None)),
-                      "detail": {"parametros": h["params"], "items": h["items"], "value": h.get("value"),
+                      "detail": {"origem": rotulo[h["origem"]], "evidencia_da_origem": h["origem_evid"],
+                                 "pagina_real": h["pagina"], "acao_real": h["acao"],
+                                 "fonte_da_acao": h["acao_fonte"], "envio": h["envio"],
+                                 "parametros": h["params"], "items": h["items"], "value": h.get("value"),
                                  "currency": h.get("currency"), "transaction_id": h.get("transaction_id"),
                                  "eid": h.get("eid"), "dl": h.get("dl"), "consent": h.get("consent"),
                                  "cid": h.get("cid"), "sid": h.get("sid"), "gclaw": h.get("gclaw"),
@@ -116,6 +115,7 @@ def dados(rec, cfg: dict, meta: dict, eventos: list[dict], probs: list[dict]) ->
                 resumo = f"dataLayer={d.get('dl_name')} · " + ("Carregado pelo GTM" if d.get("loaded_by_gtm") else "Direto na página")
             k += 1
             itens.append({"k": k, "t": (r["ts"] - t0) / 1000, "step": r["step"], "plat": "Script", "name": nome,
+                          "pagina": None, "acao": None, "origem": None,
                           "id": d.get("tag_id") or d.get("pixel_id") or "", "internal": True,
                           "flags": ["sGTM"] if r.get("server_side") else [], "summary": resumo,
                           "detail": {"url": r["url"], "decodificado": d}})
@@ -123,13 +123,11 @@ def dados(rec, cfg: dict, meta: dict, eventos: list[dict], probs: list[dict]) ->
     for i in itens:
         i["search"] = json.dumps([i["name"], i["id"], i["summary"], i["detail"]], ensure_ascii=False, default=str).lower()
 
-    hits_lista = checks.hits_logicos(rec.requests)
-    agrup = report.agrupar(probs)
     return {
         "meta": meta,
-        "tags": report.tags_linhas(rec, cfg, hits_lista),
-        "problems": [{"sev": s, "msg": m, "steps": list(dict.fromkeys(st)), "count": len(st)}
-                     for (s, m), st in agrup.items()],
+        "tags": report.tags_linhas(rec, cfg, hits),
+        "achados": probs,
+        "resumo": report.resumo(hits, probs),
         "steps": steps,
         "items": itens,
     }
@@ -141,7 +139,7 @@ def escrever_execucao(rec, cfg: dict, meta: dict, eventos: list[dict]) -> Path:
     pac = rec.out_dir / "pacote_ia.md"
     d["pacote"] = pac.read_text(encoding="utf-8") if pac.exists() else ""
     d["pacote_nome"] = f"pacote_ia_{cfg['name']}_{rec.out_dir.name}.md"
-    d["testes"] = report.testes_linhas(rec, meta, checks.hits_logicos(rec.requests))[1:]
+    d["testes"] = report.testes_linhas(rec, meta, checks.analisar(rec)[1])[1:]
     d["pasta"] = rec.out_dir.name
     est = Path(__file__).parent / "web" / "static"
     template = (Path(__file__).parent / "web" / "report_template.html").read_text(encoding="utf-8")
@@ -153,7 +151,8 @@ def escrever_execucao(rec, cfg: dict, meta: dict, eventos: list[dict]) -> Path:
     arq = rec.out_dir / "report.html"
     arq.write_text(pagina, encoding="utf-8")
 
-    c = Counter(p["sev"] for p in d["problems"])
+    confirmados = [a for a in d["achados"] if a["confianca"] == "confirmado"]
+    c = Counter(a["sev"] for a in confirmados)
     resumo = {k: meta.get(k) for k in ("client", "client_display", "platform", "started", "finished", "mode", "consent", "block",
                                        "outcome", "reload_test", "gclid")}
     try:
@@ -163,8 +162,9 @@ def escrever_execucao(rec, cfg: dict, meta: dict, eventos: list[dict]) -> Path:
     except (KeyError, TypeError, ValueError):
         resumo["duracao"] = None
     resumo.update(erros=c.get("ERRO", 0), alertas=c.get("ALERTA", 0), infos=c.get("INFO", 0),
+                  a_confirmar=sum(1 for a in d["achados"] if a["confianca"] != "confirmado"),
                   pushes=len(rec.pushes), hits=len(checks.hits_logicos(rec.requests)),
-                  purchase=any(i["name"] in ("purchase", "Purchase") for i in d["items"]),
+                  purchase=any(i["name"] in ("purchase", "Purchase") and i.get("origem") == "loja" for i in d["items"]),
                   etapas=len(d["steps"]))
     (rec.out_dir / "summary.json").write_text(json.dumps(resumo, ensure_ascii=False, indent=2), encoding="utf-8")
     escrever_indice(rec.out_dir.parent.parent)

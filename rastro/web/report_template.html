@@ -15,7 +15,7 @@
     <a class="nav-item" href="__INDEX__"><span data-i="voltar"></span>Painel</a>
     <div class="sep" style="margin:8px 4px"></div>
     <button class="nav-item" data-aba="resumo"><span data-i="grid"></span>Resumo</button>
-    <button class="nav-item" data-aba="problemas"><span data-i="alerta"></span>Problemas<span class="fim" id="nav-prob"></span></button>
+    <button class="nav-item" data-aba="problemas"><span data-i="alerta"></span>Achados<span class="fim" id="nav-prob"></span></button>
     <button class="nav-item" data-aba="linha"><span data-i="activity"></span>Linha do tempo</button>
     <button class="nav-item" data-aba="tags"><span data-i="camadas"></span>Tags</button>
     <button class="nav-item" data-aba="shots"><span data-i="imagem"></span>Screenshots</button>
@@ -37,22 +37,22 @@
 
     <!-- ============ RESUMO ============ -->
     <section data-sec="resumo">
+      <div class="card pad" id="r-dez" style="margin-bottom:20px"></div>
       <div class="kpis" id="r-kpis"></div>
       <h2 class="secao">Funil × plataforma <span class="dir">Célula tracejada = nenhum evento daquela plataforma na etapa ·
         <label style="cursor:pointer"><input type="checkbox" id="r-auto"> Mostrar automáticos</label></span></h2>
       <div class="card tabela-wrap" style="margin-bottom:24px"><table class="t" id="r-matriz"></table></div>
       <div id="r-testes"></div>
-      <h2 class="secao">Principais problemas <span class="dir"><button class="link-btn" data-ir="problemas">Ver todos →</button></span></h2>
-      <div class="card tabela-wrap" id="r-top"></div>
+
     </section>
 
     <!-- ============ PROBLEMAS ============ -->
     <section data-sec="problemas" hidden>
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
-        <div class="chips" id="p-sev"></div><div class="chips" id="p-plat"></div>
-        <div class="busca" style="margin-left:auto;width:280px"><span data-i="busca"></span><input class="in" id="p-busca" placeholder="Buscar problema…"></div>
+        <div class="chips" id="p-conf"></div><div class="chips" id="p-sev"></div><div class="chips" id="p-plat"></div>
+        <div class="busca" style="margin-left:auto;width:280px"><span data-i="busca"></span><input class="in" id="p-busca" placeholder="Buscar achado…"></div>
       </div>
-      <div class="card tabela-wrap"><table class="t"><thead><tr><th>Severidade</th><th>Problema</th><th>Etapa</th><th>Plataforma</th></tr></thead><tbody id="p-tb"></tbody></table></div>
+      <div id="p-lista" style="display:grid;gap:12px"></div>
     </section>
 
     <!-- ============ LINHA DO TEMPO ============ -->
@@ -118,7 +118,10 @@ $('#sub').textContent = [nomePlataforma(M.platform), gtmLinha && gtmLinha[1], qu
   dur ? 'Duração ' + duracao(dur) : '', `Consentimento: ${CONSENT_ROTULO[M.consent] || M.consent}`, `Bloqueio: ${BLOQUEIO_ROTULO[M.block] || M.block}`,
   'Resultado: ' + resultadoTexto(M.outcome).slice(0, 80)].filter(Boolean).join(' · ');
 document.title = `Rastro · ${M.client_display || M.client} ${quando(M.started)}`;
-const cont = { ERRO: 0, ALERTA: 0, INFO: 0 }; D.problems.forEach(p => cont[p.sev]++);
+const ACH = D.achados || [];
+const CONF = ACH.filter(a => a.confianca === 'confirmado');
+const cont = { ERRO: 0, ALERTA: 0, INFO: 0 }; CONF.forEach(a => cont[a.sev]++);
+const aConfirmar = ACH.length - CONF.length;
 $('#nav-prob').innerHTML = cont.ERRO ? `<span class="badge erro">${cont.ERRO}</span>` : (cont.ALERTA ? `<span class="badge alerta">${cont.ALERTA}</span>` : '');
 const viaServidor = location.protocol.startsWith('http');
 $('#b-comparar').href = viaServidor ? `/#comparar?b=${encodeURIComponent(M.client + '/' + D.pasta)}` : '__INDEX__';
@@ -148,38 +151,67 @@ function platDoProblema(msg) {
   if (/conversão Ads|Google Ads|gclid/i.test(msg)) return 'Ads';
   return '';
 }
-const probEtapa = {}; D.problems.forEach(p => p.steps.forEach(s => { (probEtapa[s] = probEtapa[s] || { ERRO: 0, ALERTA: 0, INFO: 0 })[p.sev]++; }));
+const probEtapa = {}; CONF.forEach(p => p.steps.forEach(s => { (probEtapa[s] = probEtapa[s] || { ERRO: 0, ALERTA: 0, INFO: 0 })[p.sev]++; }));
 
-// ---------- RESUMO
+// ---------- RESUMO (legível em 10 segundos)
+const ROT_ORIGEM = { loja: 'Da loja', automatico: 'Automático da plataforma', nao_identificada: 'Origem não identificada' };
+const COR_CONF = { 'confirmado': 'ok', 'provável': 'alerta', 'inconclusivo': 'neutro' };
+function badgeConf(c) { return `<span class="badge ${COR_CONF[c] || 'neutro'}">${esc(cap(c))}</span>`; }
 function desenharResumo() {
+  const R = D.resumo || { compras: [], principais: [] };
+  const comp = R.compras.length ? `<div class="tabela-wrap" style="margin:10px 0 14px"><table class="t">
+      <thead><tr><th>Plataforma</th><th>Da loja</th><th>Automático da plataforma</th><th>Origem não identificada</th></tr></thead>
+      <tbody>${R.compras.map(c => `<tr><td>${plat(c.plat)}</td><td class="peq">${esc(c.loja || '–')}</td>
+        <td class="peq ${c.automatico ? 'txt-alerta' : ''}">${esc(c.automatico || '–')}</td><td class="peq">${esc(c.nao_identificada || '–')}</td></tr>`).join('')}</tbody></table></div>
+      <div class="txt-3 peq" style="margin-bottom:12px">Origens nunca são somadas. “Bloqueado pelo teste” = o hit foi gravado mas não chegou à plataforma.</div>`
+    : '<p class="txt-3">Nenhum evento de compra nesta execução.</p>';
+  $('#r-dez').innerHTML = `<h2 class="secao" style="margin-bottom:6px">Resumo</h2>
+    <div class="peq txt-2">Compras recebidas por plataforma, separadas por origem:</div>${comp}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <span class="badge ok">${R.confirmados || 0} confirmado(s)</span>
+      ${R.erros ? `<span class="badge erro">${R.erros} erro(s)</span>` : ''}${R.alertas ? `<span class="badge alerta">${R.alertas} alerta(s)</span>` : ''}
+      <span class="badge alerta">${R.provaveis || 0} provável(is)</span><span class="badge neutro">${R.inconclusivos || 0} inconclusivo(s)</span>
+      <span class="txt-3 peq">· prováveis e inconclusivos trazem só o passo para confirmar</span></div>
+    ${R.principais && R.principais.length ? `<div class="peq neg" style="margin-bottom:4px">Principais confirmados</div>
+      <ol style="margin:0;padding-left:20px">${R.principais.map(m => `<li>${md(m)}</li>`).join('')}</ol>
+      <div style="margin-top:8px"><button class="link-btn" data-ir="problemas">Ver todos os achados →</button></div>` : ''}`;
+
   const vis = itens.filter(i => !i.internal);
   const nPlat = p => vis.filter(i => i.plat === p).length;
-  const temPurchase = vis.some(i => /^purchase$/i.test(i.name) && i.plat !== 'DL');
   const cids = new Set(itens.filter(i => i.plat === 'GA4' && i.detail && i.detail.cid).map(i => i.detail.cid));
   $('#r-kpis').innerHTML = `
     <div class="card kpi"><div class="t">Etapas ${icone('activity')}</div><div class="v">${D.steps.length}</div><div class="d">${dur ? 'Em ' + duracao(dur) : '&nbsp;'}</div></div>
     <div class="card kpi"><div class="t">Pushes no dataLayer ${icone('camadas')}</div><div class="v">${nPlat('DL')}</div><div class="d">Eventos de negócio (sem gtm.*)</div></div>
     <div class="card kpi"><div class="t">Hits por plataforma ${icone('seta')}</div><div class="v">${vis.filter(i => i.plat !== 'DL' && i.plat !== 'Script').length}</div>
       <div class="d">${['GA4', 'Meta', 'Ads', 'TikTok'].map(p => `${plat(p)} ${nPlat(p)}`).join(' &nbsp;')}</div></div>
-    <div class="card kpi ${cont.ERRO ? 'erro' : (cont.ALERTA ? 'alerta' : 'ok')}"><div class="t">Problemas ${icone('alerta')}</div><div class="v">${cont.ERRO + cont.ALERTA}</div>
-      <div class="d">${cont.ERRO} erro(s) · ${cont.ALERTA} alerta(s) · ${cont.INFO} info</div></div>
-    <div class="card kpi ${temPurchase ? 'ok' : 'alerta'}"><div class="t">Purchase ${icone(temPurchase ? 'ok' : 'alerta')}</div><div class="v" style="font-size:18px">${temPurchase ? 'Capturado' : 'Não capturado'}</div>
-      <div class="d">${cids.size === 1 ? 'GA4: 1 client_id (cid) ✓' : (cids.size ? `GA4: ${cids.size} cids diferentes` : '&nbsp;')}</div></div>`;
+    <div class="card kpi"><div class="t">GA4 client_id ${icone('info')}</div><div class="v" style="font-size:18px">${cids.size <= 1 ? (cids.size ? '1 cid' : '–') : cids.size + ' cids'}</div>
+      <div class="d">${cids.size > 1 ? 'Mais de um usuário na mesma execução' : 'Mesmo usuário do início ao fim'}</div></div>`;
 
-  // matriz funil × plataforma (sem eventos automáticos, a não ser que o usuário peça)
+  // matriz funil × plataforma: cada evento marcado pela origem; nada é somado entre origens
   const AUTO = /^(timing_complete|page_view|PageView|Pageview|scroll|form_start|form_submit|gtm\.js|SubscribedButtonClick|EngagedSession|LandingPageView|user_engagement|checkout)$/;
   const mostrarAuto = $('#r-auto').checked;
+  const MARCA = { loja: '', automatico: ' ◆', nao_identificada: ' ?' };
   const linhas = D.steps.map(s => {
+    const pagEtapa = caminho(s.url);
     const cels = PLATS.map(p => {
-      const nomes = [...new Set(vis.filter(i => i.step === s.name && i.plat === p && (mostrarAuto || !AUTO.test(i.name))).map(i => i.name + (i.gtag ? 'ⁿ' : '')))];
-      return nomes.length ? `<td class="mono peq">${nomes.map(n => esc(n)).join('<br>')}</td>`
+      const its = vis.filter(i => i.step === s.name && i.plat === p && (mostrarAuto || !AUTO.test(i.name) || i.origem === 'automatico'));
+      const vistos = new Map();
+      for (const i of its) {
+        const fora = i.pagina && i.pagina !== pagEtapa ? ` (em ${i.pagina})` : '';
+        const k = i.name + (i.gtag ? 'ⁿ' : '') + (MARCA[i.origem] || '') + fora;
+        vistos.set(k, (vistos.get(k) || 0) + 1);
+      }
+      return vistos.size ? `<td class="mono peq">${[...vistos].map(([k, n]) => esc(k) + (n > 1 ? ` ×${n}` : '')).join('<br>')}</td>`
         : `<td><span style="display:block;border:1px dashed color-mix(in srgb, var(--warning) 45%, transparent);border-radius:4px;height:18px;opacity:.6"></span></td>`;
     }).join('');
     const pe = probEtapa[s.name] || {};
     return `<tr class="clicavel" data-ir="linha" data-etapa="${esc(s.name)}"><td style="white-space:nowrap"><b>${esc(rotEtapa(s.name))}</b>
+      <div class="txt-3 peq mono">${esc(pagEtapa)}</div>
       ${pe.ERRO ? `<span class="badge erro">${pe.ERRO}</span>` : ''}${pe.ALERTA ? ` <span class="badge alerta">${pe.ALERTA}</span>` : ''}</td>${cels}</tr>`;
   }).join('');
-  $('#r-matriz').innerHTML = `<thead><tr><th>Etapa</th>${PLATS.map(p => `<th>${plat(p)}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody>`;
+  $('#r-matriz').innerHTML = `<thead><tr><th>Etapa do teste</th>${PLATS.map(p => `<th>${plat(p)}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody>
+    <tfoot><tr><td colspan="${PLATS.length + 1}" class="txt-3 peq">Sem marca = da loja · ◆ = automático da plataforma · ? = origem não identificada ·
+      “(em /página)” = o hit saiu numa página diferente da etapa (ex.: no clique, antes da navegação) · ⁿ = gtag()</td></tr></tfoot>`;
 
   // testes especiais
   $('#r-testes').innerHTML = D.testes && D.testes.filter(t => t.trim()).length ? `<h2 class="secao">Testes especiais</h2>
@@ -187,28 +219,35 @@ function desenharResumo() {
       const ruim = /✖|DISPAROU/.test(t), bom = /✔/.test(t);
       return `<div style="padding-left:${/^\s{2}/.test(t) ? 22 : 0}px">${/^\s{2}/.test(t) ? '' : icone(ruim ? 'erro' : 'info', ruim ? 'txt-erro' : '')}<span class="${ruim ? 'txt-erro' : (bom ? 'txt-ok' : '')}">${md(t.replace(/^\s*-\s*/, ''))}</span></div>`;
     }).join('')}</div></div>` : '';
-
-  const top = D.problems.filter(p => p.sev !== 'INFO').slice(0, 6);
-  $('#r-top').innerHTML = top.length ? `<table class="t"><tbody>${top.map(linhaProblema).join('')}</tbody></table>`
-    : '<div class="vazio"><b>Nenhum erro ou alerta</b>Só observações informativas.</div>';
 }
 $('#r-auto').onchange = desenharResumo;
-function linhaProblema(p) {
-  const pl = platDoProblema(p.msg);
-  return `<tr><td class="min">${badgeSev(p.sev)}</td><td>${md(cap(p.msg))}${p.count > 1 ? ` <span class="flag">×${p.count}</span>` : ''}</td>
-    <td class="peq" style="white-space:nowrap">${p.steps.map(s => s === '-' ? '<span class="txt-3">Geral</span>' : `<button class="link-btn" data-ir="linha" data-etapa="${esc(s)}">${esc(rotEtapa(s))}</button>`).join(', ')}</td>
-    <td class="min">${pl ? plat(pl) : ''}</td></tr>`;
-}
 
-// ---------- PROBLEMAS
+// ---------- ACHADOS
+function cartaoAchado(a) {
+  return `<div class="card pad">
+    <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">${badgeSev(a.sev)} ${badgeConf(a.confianca)}
+      ${a.plataforma ? plat(a.plataforma) : ''}<b style="flex:1;min-width:260px">${md(a.msg)}</b></div>
+    ${a.fazer ? `<div style="margin-top:10px"><span class="neg peq">O que fazer:</span> <span class="peq">${md(a.fazer)}</span></div>` : ''}
+    ${a.confirmar ? `<div style="margin-top:10px"><span class="neg peq">Como confirmar (sem corrigir ainda):</span> <span class="peq">${md(a.confirmar)}</span></div>` : ''}
+    <div style="margin-top:6px"><span class="neg peq">O que NÃO mexer:</span> <span class="peq">${md(a.nao_mexer || '')}</span></div>
+    <details class="mais" style="margin-top:8px"><summary>Evidência (${a.evidencia.length})</summary>
+      <ul class="mono peq" style="margin:6px 0 0;padding-left:18px;overflow-wrap:anywhere">${a.evidencia.map(e => `<li style="margin:3px 0">${esc(e)}</li>`).join('')}</ul></details>
+  </div>`;
+}
+st.conf = new Set(['confirmado', 'provável', 'inconclusivo']);
 function desenharProblemas() {
-  $('#p-sev').innerHTML = ['ERRO', 'ALERTA', 'INFO'].map(s => `<span class="chip ${st.sev.has(s) ? '' : 'off'}" data-s="${s}">${badgeSev(s)} ${cont[s]}</span>`).join('');
+  const nConf = c => ACH.filter(a => a.confianca === c).length;
+  $('#p-conf').innerHTML = ['confirmado', 'provável', 'inconclusivo'].map(c => `<span class="chip ${st.conf.has(c) ? '' : 'off'}" data-c="${c}">${badgeConf(c)} ${nConf(c)}</span>`).join('');
+  $$('#p-conf .chip').forEach(c => c.onclick = () => { st.conf.has(c.dataset.c) ? st.conf.delete(c.dataset.c) : st.conf.add(c.dataset.c); desenharProblemas(); });
+  const nSev = s => ACH.filter(a => a.sev === s).length;
+  $('#p-sev').innerHTML = ['ERRO', 'ALERTA', 'INFO'].map(s => `<span class="chip ${st.sev.has(s) ? '' : 'off'}" data-s="${s}">${badgeSev(s)} ${nSev(s)}</span>`).join('');
   $$('#p-sev .chip').forEach(c => c.onclick = () => { st.sev.has(c.dataset.s) ? st.sev.delete(c.dataset.s) : st.sev.add(c.dataset.s); desenharProblemas(); });
   $('#p-plat').innerHTML = ['', ...PLATS].map(p => `<span class="chip ${st.pplat === p ? '' : 'off'}" data-p="${p}">${p ? plat(p) : 'Todas'}</span>`).join('');
   $$('#p-plat .chip').forEach(c => c.onclick = () => { st.pplat = c.dataset.p; desenharProblemas(); });
   const q = $('#p-busca').value.toLowerCase();
-  const l = D.problems.filter(p => st.sev.has(p.sev) && (!st.pplat || platDoProblema(p.msg) === st.pplat) && (!q || p.msg.toLowerCase().includes(q)));
-  $('#p-tb').innerHTML = l.map(linhaProblema).join('') || '<tr><td colspan="4"><div class="vazio">Nenhum problema com esses filtros.</div></td></tr>';
+  const l = ACH.filter(a => st.conf.has(a.confianca) && st.sev.has(a.sev) && (!st.pplat || a.plataforma === st.pplat || platDoProblema(a.msg) === st.pplat)
+    && (!q || JSON.stringify(a).toLowerCase().includes(q)));
+  $('#p-lista').innerHTML = l.map(cartaoAchado).join('') || '<div class="vazio">Nenhum achado com esses filtros.</div>';
 }
 $('#p-busca').oninput = desenharProblemas;
 
@@ -256,9 +295,9 @@ function desenharLinha() {
         ultEtapa = i.step;
         html += `<div style="padding:8px 12px;background:var(--s);border-bottom:1px solid var(--line-soft);font-weight:600">${etapasNomes.indexOf(i.step) + 1}. ${esc(rotEtapa(i.step))}</div>`;
       }
-      const fl = (i.flags || []).map(f => `<span class="flag ${/dl|falhou|HTTP|sem resposta/i.test(f) ? 'ruim' : (f === 'gclaw' ? 'bom' : '')}">${esc(f)}</span>`).join('');
+      const fl = (i.flags || []).map(f => `<span class="flag ${/dl|falhou|HTTP|sem resposta|Automático|não identificada/i.test(f) ? 'ruim' : (f === 'gclaw' || f === 'Da loja' ? 'bom' : '')}">${esc(f)}</span>`).join('');
       html += `<div class="ev ${i.internal ? 'int' : ''}" data-k="${i.k}"><span class="tm">${i.t.toFixed(2)}s</span>${plat(i.plat)}
-        <span class="nm mono">${esc(i.name ?? '(Sem nome)')}${i.gtag ? 'ⁿ' : ''}${fl}</span><span class="id">${esc(i.id || '')}</span><span class="sm">${esc(i.summary || '')}</span></div>`;
+        <span class="nm mono">${esc(i.name ?? '(Sem nome)')}${i.gtag ? 'ⁿ' : ''}${fl}</span><span class="id">${esc(i.id || '')}</span><span class="sm">${esc(i.summary || '')}${i.acao ? `<small style="display:block;margin-top:2px" class="txt-3">↳ ${esc(i.acao)}</small>` : ''}</span></div>`;
     }
     $('#l-corpo').innerHTML = html || '<div class="vazio"><b>Nada aqui</b>Nenhum item com os filtros atuais.</div>';
   }

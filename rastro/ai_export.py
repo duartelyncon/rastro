@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 
 from . import checks, report
 
@@ -129,7 +129,7 @@ def _frame(p: dict) -> str:
 def build(rec, cfg: dict, meta: dict, eventos: list[dict]) -> str:
     redigir = _redator(cfg)
     probs = checks.run(rec, cfg, meta.get("consent", "none"), meta)
-    hits = checks.hits_logicos(rec.requests)
+    hits = checks.analisar(rec)[1]   # com origem, página real, ação e situação de envio
     url_etapa = OrderedDict()
     for s in rec.steps:
         url_etapa.setdefault(s["step"], report._caminho(s.get("url_after") or s.get("url")))
@@ -142,6 +142,7 @@ def build(rec, cfg: dict, meta: dict, eventos: list[dict]) -> str:
     L.append("Objetivo: entender como o dataLayer e as tags disparam hoje na loja, para corrigir o container GTM "
              "(o JSON exportado do container deve vir anexado junto).")
     L.append("")
+    L += report.resumo_linhas(report.resumo(hits, probs))
     L.append(LEGENDA)
 
     # ----- ambiente
@@ -234,14 +235,15 @@ def build(rec, cfg: dict, meta: dict, eventos: list[dict]) -> str:
 
     # ----- hits por plataforma
     L.append("## O que cada plataforma recebeu")
-    L.append("Um linha por (plataforma, ID, evento): etapas, quantidade e parâmetros enviados (exemplo da última ocorrência).")
+    L.append("Uma linha por (plataforma, ID, evento, origem): etapas, quantidade, situação de envio e parâmetros "
+             "(exemplo da última ocorrência). Origens diferentes ficam em linhas separadas e não devem ser somadas.")
     hg: "OrderedDict[tuple, list]" = OrderedDict()
     for h in hits:
         if h["name"] in (None, "timing_complete", "gtag.config"):
             continue
-        hg.setdefault((h["plat"], h["tag"], h["name"]), []).append(h)
+        hg.setdefault((h["plat"], h["tag"], h["name"], h["origem"]), []).append(h)
     plat_atual = None
-    for (plat, tag, nome), hs in hg.items():
+    for (plat, tag, nome, origem), hs in hg.items():
         if plat != plat_atual:
             L.append(f"\n### {plat}")
             plat_atual = plat
@@ -261,9 +263,14 @@ def build(rec, cfg: dict, meta: dict, eventos: list[dict]) -> str:
         if u.get("items"):
             it = u["items"] if isinstance(u["items"], list) else [u["items"]]
             partes.append(f"items({len(it)}) " + json.dumps(redigir(_amostra(it[:1])), ensure_ascii=False))
-        flags = []
-        if any(h.get("blocked") for h in hs):
-            flags.append("bloqueado")
+        flags = [report.ROTULO_ORIGEM[origem]]
+        envios = Counter(h["envio"] for h in hs)
+        flags.append(", ".join(f"{n} {e}" for e, n in envios.items()))
+        regras = sorted({str(h["regra"]) for h in hs if h.get("regra")})
+        if regras:
+            flags.append("regra " + ", ".join(regras))
+        paginas = list(dict.fromkeys(h["pagina"] for h in hs))
+        flags.append("página " + ", ".join(paginas[:4]))
         if any(h.get("dl") and h.get("page_url") and h["dl"].split("?")[0] != h["page_url"].split("?")[0] for h in hs):
             flags.append("dl=iframe/URL diferente da página")
         if plat == "Meta" and u.get("eid"):
@@ -273,11 +280,11 @@ def build(rec, cfg: dict, meta: dict, eventos: list[dict]) -> str:
     L.append("")
 
     # ----- problemas
-    agrup = report.agrupar(probs)
-    L.append(f"## Problemas detectados automaticamente ({len(agrup)})")
-    for (sev, msg), steps in agrup.items():
-        L.append(f"- {sev} [{', '.join(dict.fromkeys(steps))}] {msg}" + (f" (×{len(steps)})" if len(steps) > 1 else ""))
+    L.append("Regra de leitura: só achados “confirmado” trazem correção. “provável” e “inconclusivo” trazem apenas o "
+             "passo para confirmar; não proponha correção para eles. Hits automáticos da plataforma ou de origem não "
+             "identificada não são duplicidade da loja.")
     L.append("")
+    L += report.achados_linhas(probs)
 
     # ----- fluxo resumido
     L += report.testes_linhas(rec, meta, hits)
@@ -291,8 +298,9 @@ def build(rec, cfg: dict, meta: dict, eventos: list[dict]) -> str:
         L.append(f"- **{st}** — DL: {', '.join(ps) or '–'} | hits: {', '.join(dict.fromkeys(hs)) or '–'}")
     L.append("")
     L.append("## Pedido para a IA (sugestão)")
-    L.append("Com base neste pacote e no JSON do container anexado: (1) liste o que está errado ou duplicado no "
-             "container frente ao que o dataLayer realmente envia; (2) proponha as correções (tags, acionadores, "
-             "variáveis) com nomes e caminhos exatos; (3) aponte o que depende da plataforma/integração nativa e não "
-             "se resolve no GTM.")
+    L.append("Com base neste pacote e no JSON do container anexado: (1) para cada achado confirmado, proponha a "
+             "correção (tags, acionadores, variáveis) com nomes e caminhos exatos, respeitando o “O que NÃO mexer”; "
+             "(2) para achados prováveis ou inconclusivos, diga só como confirmar, sem propor correção; (3) só chame "
+             "de duplicado o que tiver mesma origem, mesmo evento e mesmo pedido ou eid; (4) aponte o que depende da "
+             "plataforma/integração nativa e não se resolve no GTM.")
     return "\n".join(L) + "\n"

@@ -103,11 +103,13 @@ function duracao(seg) {
   seg = Math.round(seg);
   return seg >= 60 ? `${Math.floor(seg / 60)}m ${String(seg % 60).padStart(2, '0')}s` : `${seg}s`;
 }
-function sevBadges(e, a, i) {
+// e/a/i = achados confirmados; c = prováveis + inconclusivos (ainda a confirmar)
+function sevBadges(e, a, i, c) {
   const b = [];
   if (e) b.push(`<span class="badge erro">${e} ${e === 1 ? 'erro' : 'erros'}</span>`);
   if (a) b.push(`<span class="badge alerta">${a} ${a === 1 ? 'alerta' : 'alertas'}</span>`);
   if (i) b.push(`<span class="badge info">${i} info</span>`);
+  if (c) b.push(`<span class="badge contorno" title="Achados prováveis ou inconclusivos: só trazem o passo para confirmar">${c} a confirmar</span>`);
   return b.join(' ') || '<span class="badge ok">Íntegro</span>';
 }
 const SEV_ICONE = { ERRO: 'erro', ALERTA: 'alerta', INFO: 'info' };
