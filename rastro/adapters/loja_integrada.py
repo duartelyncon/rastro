@@ -31,6 +31,8 @@ class LojaIntegradaAdapter(BaseAdapter):
         "botao_login": ["#id_botao_login", "button:has-text('Entrar')", "a:has-text('Entrar')"],
         "senha_conf": ["#id_confirmacao_senha"],
         "nome": ["#id_nome"],
+        # cliente já reconhecido pelo e-mail: a LI pula cadastro/login e mostra os dados salvos
+        "ja_identificado": [":text('Não é você?')", ":text('Dados cadastrais')"],
         "cpf": ["#id_cpf"],
         "celular": ["#id_telefone_celular"],
         "cep": ["#id_cep"],
@@ -94,6 +96,7 @@ class LojaIntegradaAdapter(BaseAdapter):
         await self.etapa(page, "checkout_email", ir_checkout)
 
         # 6) identificação por e-mail: e-mail novo -> cadastro; e-mail já cadastrado -> login com a senha da config
+        #    (ou, em algumas lojas, a LI reconhece o e-mail e já abre o checkout com os dados salvos)
         senha = td.get("password") or ""
         if not senha or senha == "auto":
             senha = "Tst" + secrets.token_hex(5)
@@ -102,10 +105,15 @@ class LojaIntegradaAdapter(BaseAdapter):
         async def identificar():
             await self.preencher(page, "email_login", td["email"], obrigatorio=True)
             await self.clicar(page, "continuar_email")
-            el = await self.primeiro_visivel(page, self.sel("nome") + self.sel("senha_login"), timeout=30)
+            el = await self.primeiro_visivel(page, self.sel("nome") + self.sel("senha_login")
+                                             + self.sel("ja_identificado"), timeout=30)
             if el is None:
-                raise RuntimeError("após o e-mail não apareceu nem cadastro nem login")
-            if await el.get_attribute("id") == "id_senha_login":
+                raise RuntimeError("após o e-mail não apareceu cadastro, login nem os dados salvos do cliente")
+            id_el = await el.get_attribute("id")
+            if id_el not in ("id_nome", "id_senha_login"):
+                print("  · e-mail reconhecido pela loja: checkout aberto com os dados e o endereço salvos")
+                self.logado = True
+            elif id_el == "id_senha_login":
                 if os.environ.get("DLA_SEM_LOGIN"):
                     raise Interrupcao("e-mail já cadastrado e login desativado (DLA_SEM_LOGIN)")
                 print("  · e-mail já cadastrado: fazendo login com a senha da config")
