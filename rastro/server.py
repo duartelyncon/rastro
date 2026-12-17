@@ -63,6 +63,7 @@ class Job:
         self.t0 = time.time()
         self.pergunta: str | None = None   # "pedido" | "captcha" | "manual"
         self.saidas: list[str] = []        # pastas de saída (relativas a output/)
+        self.interrompido = False          # erro ou interrupção no fluxo (o processo ainda sai com 0)
         self.inicio = time.strftime("%Y-%m-%d %H:%M:%S")
         self.rc: int | None = None
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1", DLA_EVENTOS="1")
@@ -91,6 +92,8 @@ class Job:
                     self.saidas.append(Path(m.group(1).strip()).relative_to(OUTPUT).as_posix())
                 except ValueError:
                     pass
+            if linha.lstrip().startswith(("✖ erro:", "■ ")):
+                self.interrompido = True
             self.log.append(linha)
             del self.log[:-3000]
         self.rc = self.proc.wait()
@@ -125,7 +128,7 @@ class Job:
 
     def estado(self, desde: int = 0, desde_ev: int = 0) -> dict:
         return {"descricao": self.descricao, "info": self.info, "inicio": self.inicio, "rodando": self.rc is None,
-                "decorrido": round(time.time() - self.t0), "rc": self.rc, "pergunta": self.pergunta,
+                "decorrido": round(time.time() - self.t0), "rc": self.rc, "interrompido": self.interrompido, "pergunta": self.pergunta,
                 "saidas": self.saidas, "log": self.log[desde:], "total": len(self.log),
                 "etapas": self.etapas, "etapa_atual": self.etapa_atual,
                 "eventos": self.eventos[desde_ev:], "total_ev": len(self.eventos)}

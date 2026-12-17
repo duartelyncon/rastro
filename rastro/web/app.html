@@ -317,7 +317,7 @@ function desenharAuditoria() {
   const ordem = [...prev, ...vistas.filter(s => !prev.includes(s) && !s.startsWith('consent') && s !== 'captcha')];
   const tot = Object.values(j.etapas).reduce((a, e) => ({ p: a.p + e.push, h: a.h + e.hit }), { p: 0, h: 0 });
   const idx = ordem.indexOf(j.etapa_atual);
-  const falhou = !j.rodando && j.rc !== 0;
+  const falhou = !j.rodando && (j.rc !== 0 || j.interrompido);
   $('#au-titulo').innerHTML = `${j.rodando ? 'Auditoria em andamento' : (falhou ? 'Auditoria interrompida' : 'Auditoria concluída')} · ${esc(cli ? cli.nome : j.info.cliente)}
     ${j.rodando && idx >= 0 ? `<span class="badge info" style="vertical-align:middle;margin-left:6px">Etapa ${idx + 1} de ${ordem.length}</span>` : ''}`;
   $('#au-sub').textContent = [cli && nomePlataforma(cli.plataforma), MODO_ROTULO[{ completo: 'flow', manual: 'manual', url: 'url' }[j.info.modo]],
