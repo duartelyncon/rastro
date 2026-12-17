@@ -153,7 +153,14 @@ class LojaIntegradaAdapter(BaseAdapter):
                         idx = i
                         break
             self.rec.acao("clique", f"clique na opção de frete nº {idx + 1}", page.url)
-            await opcoes.nth(idx).click(force=True)
+            opcao = opcoes.nth(idx)
+            await opcao.click(force=True)
+            # o aviso de cookies pode cobrir as opções e engolir o clique: confere e, se preciso, clica via JS
+            if not await opcao.is_checked():
+                await opcao.evaluate("e => e.click()")
+            if not await opcao.is_checked():
+                raise RuntimeError(f"a opção de frete nº {idx + 1} não ficou marcada")
+            await asyncio.sleep(2)   # a LI recalcula o total depois de escolher o frete
             # logado: a LI usa o endereço salvo ("Meus endereços") e não mostra o formulário
             num = await self.primeiro_visivel(page, self.sel("numero"), timeout=8 if self.logado else 30)
             if num is None:
