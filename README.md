@@ -45,7 +45,7 @@ pronto para corrigir o container e para comparar com a próxima auditoria.
 | **Funil completo automatizado** | Home → categoria → produto → carrinho → checkout → frete → Pix → pedido gerado, com screenshot de cada etapa |
 | **Captura de qualquer dataLayer** | Estado inicial e todos os `push`, inclusive arrays com nome customizado e iframes (ex.: GTM em sandbox no checkout) |
 | **Hits decodificados** | GA4, Meta Pixel, Google Ads (conversão, remarketing, ccm), TikTok e endpoints server-side em domínio próprio |
-| **Problemas apontados** | Evento sem hit, hit duplicado, `purchase` sem `transaction_id`, `value` divergente entre plataformas, consentimento ignorado, `client_id` quebrado… |
+| **Achados com origem e confiança** | Cada hit é classificado como da loja, automático da plataforma ou de origem não identificada. Cada achado traz evidência, confiança (confirmado, provável, inconclusivo), o que fazer e o que não mexer |
 | **Testes extras** | Recarregar carrinho e pedido (`purchase` dispara de novo?) e entrada com `gclid` (a conversão leva o `gclaw`?) |
 | **Painel local** | Cadastro de clientes, auditoria ao vivo, histórico, relatórios e comparação antes × depois |
 | **Pacote para análise** | Um texto compacto com o dicionário do `dataLayer`, os hits e os problemas, para analisar junto com o JSON do container |
@@ -97,7 +97,7 @@ python -m rastro panel --porta 9000    # outra porta
 | **Clientes** | KPIs, cadastro de lojas e diagnóstico da última auditoria completa de cada uma |
 | **Auditoria ao vivo** | Dispara a auditoria e mostra o funil, o stream de eventos e o log em tempo real |
 | **Execuções** | Histórico com filtros; abre relatórios, copia o pacote e seleciona duas execuções para comparar |
-| **Comparar** | Problemas resolvidos, pendentes e novos, e as diferenças de hits e eventos entre duas execuções |
+| **Comparar** | Achados resolvidos, pendentes e novos, e as diferenças de hits e eventos entre duas execuções |
 
 <details>
 <summary><b>Ver as telas de Execuções e Comparar</b></summary>
@@ -161,9 +161,9 @@ Arquivos de cada execução, em `output/<cliente>/<data-hora>/`:
 
 | Arquivo | Conteúdo |
 |---|---|
-| `report.html` | Relatório visual (resumo, problemas, linha do tempo, tags, screenshots, pacote) |
+| `report.html` | Relatório visual (resumo, achados, linha do tempo, tags, screenshots, pacote) |
 | `report.md` | Resumo em texto |
-| `pacote_ia.md` | Dicionário do `dataLayer`, hits por plataforma e problemas, com dados pessoais redigidos |
+| `pacote_ia.md` | Dicionário do `dataLayer`, hits por plataforma e origem e os achados, com dados pessoais redigidos |
 | `events.json` | Linha do tempo completa: etapas, pushes com payload e hits |
 | `requests.json` | Requisições de tracking com parâmetros decodificados e resultado (HTTP, bloqueado, falhou) |
 | `screenshots/` | Uma imagem por etapa |
@@ -172,9 +172,18 @@ Arquivos de cada execução, em `output/<cliente>/<data-hora>/`:
 
 | Severidade | Exemplos |
 |---|---|
-| **Erro** | `purchase` sem `transaction_id` ou sem items · `purchase` disparando de novo ao recarregar · conversão do Ads sem `gclaw` · hit com consentimento concedido após rejeitar |
-| **Alerta** | Evento de e-commerce sem `value`/`currency` · hit duplicado · `value` divergente entre plataformas · `dl` do GA4 diferente da página (tag em iframe) · mais de um `client_id` na mesma execução |
-| **Info** | Mesmo evento em dois `dataLayer` (GTM + integração nativa) · hit sem push correspondente · Enhanced Ecommerce legado |
+| **Erro** | Compra da loja sem `transaction_id` ou `value` · compra da loja duplicada (mesma origem, mesmo evento, mesmo pedido ou `eid`) · conversão do Ads sem `gclaw` · hit com consentimento concedido após rejeitar |
+| **Alerta** | Conversão automática da plataforma (ex.: Purchase gerado pelo Meta no clique de um botão) · evento de e-commerce sem `value`/`currency` · `value` divergente entre plataformas no mesmo pedido · tag GA4 rodando em iframe · mais de um `client_id` |
+| **Info** | Mesmo evento em dois `dataLayer` (GTM + integração nativa) · eventos de origem não identificada |
+
+Como a origem é decidida:
+
+- **Da loja**: o hit tem o mesmo `eventID` ou o mesmo pedido de um push do `dataLayer` (evidência forte), ou o mesmo evento na mesma página logo depois do push (evidência média, vira “provável”).
+- **Automático da plataforma**: marcas que a própria plataforma coloca no hit: `es=automatic` no Meta, `trigger_source=pixel_self` no TikTok, `ae=` no GA4 e no Google Ads.
+- **Origem não identificada**: todo o resto. Na dúvida o Rastro não atribui à loja.
+
+Só achados confirmados trazem correção. Prováveis e inconclusivos trazem o passo para confirmar.
+Hits bloqueados pelo teste (`--block-purchase-hits`) aparecem separados dos enviados: foram gravados mas não chegaram à plataforma.
 
 ## Como funciona
 
