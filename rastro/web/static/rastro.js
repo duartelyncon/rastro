@@ -1,15 +1,18 @@
 /* Utilitários compartilhados do painel e do report.html (sem dependências externas). */
 
 // ---------- tema (escuro padrão; respeita o sistema até o usuário escolher)
+// alguns navegadores bloqueiam localStorage em arquivo local; aí o tema só não fica salvo
+const temaSalvo = { ler() { try { return localStorage.getItem('rastro-tema'); } catch (e) { return null; } },
+                    gravar(v) { try { localStorage.setItem('rastro-tema', v); } catch (e) { /* sem persistência */ } } };
 (function () {
-  const salvo = localStorage.getItem('rastro-tema');
+  const salvo = temaSalvo.ler();
   const sis = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro';
   document.documentElement.dataset.tema = salvo || sis;
 })();
 function alternarTema() {
   const novo = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro';
   document.documentElement.dataset.tema = novo;
-  localStorage.setItem('rastro-tema', novo);
+  temaSalvo.gravar(novo);
   document.querySelectorAll('[data-rotulo-tema]').forEach(e => e.textContent = novo === 'escuro' ? 'Escuro' : 'Claro');
 }
 
