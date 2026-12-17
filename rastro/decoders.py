@@ -168,11 +168,19 @@ def decode_meta(url: str, body: str | None) -> dict:
         params += _multipart(body)
     elif body and "ev=" in body:
         params += _qs(body)
-    out = {"ev": None, "id": None, "eid": None, "dl": None, "cd": {}, "ud": {}, "raw": {}}
+    out = {"ev": None, "id": None, "eid": None, "dl": None, "cd": {}, "ud": {}, "raw": {},
+           "es": None, "est_source": None, "est_fired": None, "ss_otp": None}
     for k, v in params:
         out["raw"][k] = v
-        if k in ("ev", "id", "eid", "dl", "rl", "it", "v", "r"):
+        # es=automatic: evento gerado pelo próprio Pixel (eventos automáticos / configuração sem código);
+        # est_source: identificador da regra que gerou o evento; est_fired: regra acionada pelo clique
+        if k in ("ev", "id", "eid", "dl", "rl", "it", "v", "r", "es", "est_source", "est_fired"):
             out[k] = v
+        elif k == "ss_otp":
+            try:
+                out["ss_otp"] = json.loads(v)
+            except ValueError:
+                out["ss_otp"] = v
         else:
             m = re.fullmatch(r"(cd|ud)\[(.+?)\]", k)
             if m:
@@ -242,8 +250,11 @@ def decode(tipo: str, url: str, body: str | None) -> dict | list:
             j = json.loads(body or "{}")
         except ValueError:
             j = {}
+        insp = j.get("_inspection") if isinstance(j.get("_inspection"), dict) else {}
         return {"ev": j.get("event"), "id": j.get("context", {}).get("pixel", {}).get("code") or j.get("pixel_code"),
-                "eid": j.get("event_id"), "properties": j.get("properties") or {}}
+                "eid": j.get("event_id"), "properties": j.get("properties") or {},
+                # trigger_source=pixel_self: evento gerado pelo próprio pixel do TikTok (automático)
+                "trigger_source": insp.get("trigger_source")}
     if tipo == "meta_config":
         m = re.search(r"/signals/config/(\d+)", url)
         return {"pixel_id": m.group(1) if m else None}
@@ -318,3 +329,20 @@ def enrich(requests: list[dict]) -> None:
         if isinstance(m, int) and r.get("gclaw") and not requests[m].get("gclaw"):
             requests[m]["gclaw"] = r["gclaw"]
             requests[m]["gclaw_via_copia"] = r["host"]
+
+
+def redecode(requests: list[dict]) -> None:
+    """Decodifica de novo a partir da URL e do corpo gravados.
+
+    Execuções antigas foram salvas com decodificadores anteriores; refazer a decodificação faz
+    os campos novos (ex.: marcadores de evento automático) valerem também para elas.
+    """
+    for r in requests:
+        if r.get("type") in TIPOS_COLETA or r.get("type") in ("gtm_js", "gtag_js", "meta_config"):
+            body = r.get("body")
+            if body and body.endswith("...[truncado]"):
+                continue   # corpo cortado na gravação: mantém a decodificação original
+            try:
+                r["decoded"] = decode(r["type"], r["url"], body)
+            except Exception:   # noqa: BLE001 — nunca derrubar o relatório por um hit malformado
+                pass

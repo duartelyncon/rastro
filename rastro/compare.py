@@ -30,6 +30,7 @@ def carregar(pasta: Path):
         elif x["kind"] == "step":
             rec.steps.append(x)
     rec.consent_note = ev["meta"].get("consent_note")
+    decoders.redecode(rec.requests)   # decodificadores atuais também nas execuções antigas
     decoders.mark_mirrors(rec.requests)
     decoders.enrich(rec.requests)   # execuções antigas não têm resultado/cid
     return rec, ev["meta"]

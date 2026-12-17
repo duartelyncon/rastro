@@ -152,6 +152,7 @@ async def modo_manual(page, context, rec: Recorder, cfg: dict, a, adapter):
 
 
 def exportar(rec: Recorder, cfg: dict, meta: dict):
+    decoders.redecode(rec.requests)   # decodificadores atuais também nas execuções antigas
     decoders.mark_mirrors(rec.requests)
     decoders.enrich(rec.requests)
     rec.save_raw()
@@ -196,4 +197,3 @@ def main(argv=None):
     cenarios = ["accept", "reject"] if a.consent == "both" else [a.consent]
     for c in cenarios:
         asyncio.run(executar(cfg, a, c))
-
