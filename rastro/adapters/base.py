@@ -70,6 +70,20 @@ class BaseAdapter:
                 return None
             await asyncio.sleep(0.4)
 
+    @staticmethod
+    async def _rotulo(el, chave: str) -> str:
+        """Texto visível do elemento clicado (ex.: “Finalizar compra”); se não houver, o nome do seletor."""
+        try:
+            txt = " ".join((await el.inner_text(timeout=1500)).split())[:60]
+        except Exception:   # noqa: BLE001
+            txt = ""
+        return f"“{txt}”" if txt else f"[{chave}]"
+
+    async def abrir(self, page: Page, url: str, descricao: str = "abrir"):
+        """page.goto com registro da ação."""
+        self.rec.acao("navegar", f"{descricao} {url}", url)
+        await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+
     async def clicar(self, page: Page, chave: str, timeout: float = 10, obrigatorio=True):
         el = await self.primeiro_visivel(page, self.sel(chave), timeout)
         if not el:
@@ -77,6 +91,7 @@ class BaseAdapter:
                 raise RuntimeError(f"não achei elemento '{chave}' ({self.sel(chave)[:3]}...)")
             return False
         await el.scroll_into_view_if_needed()
+        self.rec.acao("clique", f"clique em {await self._rotulo(el, chave)}", page.url)
         await el.click()
         return True
 
@@ -86,6 +101,7 @@ class BaseAdapter:
             if obrigatorio:
                 raise RuntimeError(f"não achei campo '{chave}'")
             return False
+        self.rec.acao("preenchimento", f"preenchimento do campo {chave}", page.url)
         await el.click()
         await el.fill("")
         # digita devagar: os campos com máscara (CPF, CEP, telefone) dependem dos eventos de tecla
@@ -125,6 +141,7 @@ class BaseAdapter:
     async def recarregar(self, page: Page, nome: str):
         """--reload-test: recarrega a página atual como etapa própria (reload_*)."""
         async def f5():
+            self.rec.acao("recarregar", "recarregar a página (F5)", page.url)
             await page.reload(wait_until="domcontentloaded", timeout=60000)
         await self.etapa(page, nome, f5)
         await asyncio.sleep(3)   # GA4 costuma mandar em lote alguns segundos depois

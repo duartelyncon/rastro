@@ -179,6 +179,8 @@ def rebuild(pasta: Path, cfg: dict):
             rec.pushes.append(x)
         elif x["kind"] == "step":
             rec.steps.append(x)
+        elif x["kind"] == "acao":
+            rec.acoes.append(x)
         elif x["kind"] == "navigation":
             rec.navs.append(x)
     rec.consent_note = ev["meta"].get("consent_note")
@@ -197,3 +199,4 @@ def main(argv=None):
     cenarios = ["accept", "reject"] if a.consent == "both" else [a.consent]
     for c in cenarios:
         asyncio.run(executar(cfg, a, c))
+

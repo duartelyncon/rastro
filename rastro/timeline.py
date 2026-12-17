@@ -42,6 +42,8 @@ def build(rec) -> list[dict]:
         itens.append(dict(s))
     for n in rec.navs:
         itens.append(dict(n))
+    for a in getattr(rec, "acoes", []):
+        itens.append(dict(a))
     for p in rec.pushes:
         itens.append({k: p.get(k) for k in ("kind", "ts", "step", "dl_name", "origin", "event", "url",
                                             "frame_url", "is_top", "gtag", "data")})
@@ -54,7 +56,7 @@ def build(rec) -> list[dict]:
             r.update(kind="hit", step=h["step"], req_index=i, page_url=h.get("page_url"))
             hits.append(r)
     itens.extend(hits)
-    ordem = {"step": 0, "navigation": 1, "push": 2, "hit": 3}
+    ordem = {"step": 0, "acao": 1, "navigation": 2, "push": 3, "hit": 4}
     itens.sort(key=lambda x: (x["ts"], ordem.get(x["kind"], 9)))
 
     # hits disparados depois de cada push (antes do próximo push)

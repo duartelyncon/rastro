@@ -48,6 +48,7 @@ class Recorder:
         self.requests: list[dict] = []
         self.steps: list[dict] = []       # etapas do fluxo (marcos na linha do tempo)
         self.navs: list[dict] = []        # navegações do frame principal
+        self.acoes: list[dict] = []       # ações do script (clique, preenchimento, abrir/recarregar página)
         self.step = "inicio"
         # bloqueio de hits de coleta: "none" | "all" | "purchase" (só a partir de block_from_now)
         self.block_mode = "none"
@@ -81,6 +82,11 @@ class Recorder:
             self.navs.append({"kind": "navigation", "ts": agora_ms(), "step": self.step, "url": frame.url})
 
     # ------------------------------------------------------------------ etapas
+    def acao(self, tipo: str, descricao: str, url: str | None = None):
+        """Registra uma ação feita pelo script, para o relatório mostrar em que ação cada hit saiu."""
+        self.acoes.append({"kind": "acao", "ts": agora_ms(), "step": self.step, "tipo": tipo,
+                           "descricao": descricao, "url": url})
+
     def set_step(self, nome: str, url: str | None = None):
         self.step = nome
         self.steps.append({"kind": "step", "ts": agora_ms(), "step": nome, "url": url})

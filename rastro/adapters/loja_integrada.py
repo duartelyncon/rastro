@@ -48,7 +48,7 @@ class LojaIntegradaAdapter(BaseAdapter):
 
         # 1) home
         async def abrir_home():
-            await page.goto(self.url_entrada(urls["home"]), wait_until="domcontentloaded", timeout=60000)
+            await self.abrir(page, self.url_entrada(urls["home"]), "abrir a home")
         await self.etapa(page, "home", abrir_home)
         await self.tratar_consent(page)
 
@@ -58,17 +58,18 @@ class LojaIntegradaAdapter(BaseAdapter):
             if not url:
                 el = await self.primeiro_visivel(page, self.sel("menu_categoria"), timeout=5)
                 if el:
+                    self.rec.acao("clique", f"clique em {await self._rotulo(el, 'menu_categoria')}", page.url)
                     await el.click()
                     return
                 link = page.locator(self.sel("menu_categoria")[-1]).first
                 url = await link.get_attribute("href")
-            await page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            await self.abrir(page, url, "abrir a categoria")
         await self.etapa(page, "categoria", abrir_categoria)
 
         # 3) PDP: produto da config (simples, com estoque) ou o 1º da listagem
         async def abrir_pdp():
             if urls.get("product"):
-                await page.goto(urls["product"], wait_until="domcontentloaded", timeout=60000)
+                await self.abrir(page, urls["product"], "abrir o produto")
             else:
                 await self.clicar(page, "produto_na_lista")
         await self.etapa(page, "pdp", abrir_pdp)
@@ -81,7 +82,7 @@ class LojaIntegradaAdapter(BaseAdapter):
             except Exception:
                 # temas com carrinho em modal: vai para o carrinho manualmente
                 await asyncio.sleep(3)
-                await page.goto(urls["home"].rstrip("/") + "/carrinho/index", wait_until="domcontentloaded")
+                await self.abrir(page, urls["home"].rstrip("/") + "/carrinho/index", "abrir o carrinho")
         await self.etapa(page, "add_to_cart_carrinho", adicionar)
         if self.opts.reload_test:          # add_to_cart não deveria disparar de novo
             await self.recarregar(page, "reload_carrinho")
@@ -143,6 +144,7 @@ class LojaIntegradaAdapter(BaseAdapter):
                     if str(escolha).lower() in rot.lower():
                         idx = i
                         break
+            self.rec.acao("clique", f"clique na opção de frete nº {idx + 1}", page.url)
             await opcoes.nth(idx).click(force=True)
             # logado: a LI usa o endereço salvo ("Meus endereços") e não mostra o formulário
             num = await self.primeiro_visivel(page, self.sel("numero"), timeout=8 if self.logado else 30)
@@ -178,6 +180,7 @@ class LojaIntegradaAdapter(BaseAdapter):
 
         async def gerar_pedido():
             url_antes = page.url
+            self.rec.acao("clique", f"clique em {await self._rotulo(btn, 'finalizar_pedido')}", page.url)
             await btn.click()
             await page.wait_for_url(lambda u: u != url_antes, timeout=90000)
         await self.etapa(page, "pedido_pix_gerado", gerar_pedido)

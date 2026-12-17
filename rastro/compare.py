@@ -29,6 +29,10 @@ def carregar(pasta: Path):
             rec.pushes.append(x)
         elif x["kind"] == "step":
             rec.steps.append(x)
+        elif x["kind"] == "acao":
+            rec.acoes.append(x)
+        elif x["kind"] == "navigation":
+            rec.navs.append(x)
     rec.consent_note = ev["meta"].get("consent_note")
     decoders.redecode(rec.requests)   # decodificadores atuais também nas execuções antigas
     decoders.mark_mirrors(rec.requests)
